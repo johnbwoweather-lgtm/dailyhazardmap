@@ -39,13 +39,15 @@ jobs:
           mkdir -p docs
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
-          for f in impacts.png impacts.svg impacts.json week.png week.svg week.json; do
+          for f in impacts.png impacts.svg impacts.json week.png week.svg week.json days3-7.png days3-7.json days8-14.png days8-14.json; do
             if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
           done
       - name: Draw today's map
         run: node render.mjs || echo "::warning::Today's map could not be built; keeping the previous one"
       - name: Draw the week-ahead map
         run: node week.mjs || echo "::warning::Week-ahead map could not be built; keeping the previous one"
+      - name: Draw the Days 3-7 and Days 8-14 outlooks
+        run: node outlook.mjs || echo "::warning::Extended outlooks could not be built; keeping the previous ones"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
