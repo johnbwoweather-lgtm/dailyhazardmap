@@ -1,4 +1,3 @@
-
 name: Build daily impacts maps
 
 on:
@@ -32,9 +31,12 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Install map fonts
+        run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core || echo "::warning::could not install fonts"
       - name: Keep the current images as a fallback
         # If NOAA is down, the last good image stays online instead of disappearing.
         run: |
+          mkdir -p docs
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
           for f in impacts.png impacts.svg impacts.json week.png week.svg week.json; do
