@@ -36,6 +36,7 @@ jobs:
       - name: Keep the current images as a fallback
         # If NOAA is down, the last good image stays online instead of disappearing.
         run: |
+          mkdir -p docs
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
           for f in impacts.png impacts.svg impacts.json week.png week.svg week.json; do

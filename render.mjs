@@ -7,7 +7,7 @@ import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
 import path from "path";
-import { statesOf, listStates } from "./lib.mjs";
+import { statesOf, listStates, clean, writeOutputs } from "./lib.mjs";
 
 const OUT_DIR = "docs";
 const args = process.argv.slice(2);
@@ -77,17 +77,6 @@ async function getAlerts() {
 }
 
 // ---------------------------------------------------------------- geometry helpers
-// d3-geo wants exterior rings clockwise; ArcGIS GeoJSON gives counter-clockwise. Fix each ring.
-const ringArea = r => { let a = 0; for (let i = 0, n = r.length - 1; i < n; i++) a += (r[i + 1][0] - r[i][0]) * (r[i + 1][1] + r[i][1]); return a; }; // >0 = clockwise
-function rewindPoly(rings) { return rings.map((r, i) => { const cw = ringArea(r) > 0; return (i === 0) === cw ? r : r.slice().reverse(); }); }
-function rewind(f) {
-  const g = f.geometry; if (!g) return null;
-  if (g.type === "Polygon") g.coordinates = rewindPoly(g.coordinates);
-  else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(rewindPoly);
-  else return null;
-  return f;
-}
-const clean = fc => (fc && fc.features ? fc.features.map(rewind).filter(Boolean) : []);
 
 // ---------------------------------------------------------------- base map
 const us = JSON.parse(fs.readFileSync(new URL("./node_modules/us-atlas/states-10m.json", import.meta.url)));
@@ -305,14 +294,6 @@ if (!spc && !ero && !fire && !wwa) {
 const result = build({ spc, ero, fire, wwa });
 const now = FIXTURES && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
 const svg = draw(result, now);
-fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.writeFileSync(path.join(OUT_DIR, "impacts.svg"), svg);
-const fontDir = new URL("./fonts/", import.meta.url).pathname;
-const png = new Resvg(svg, {
-  fitTo: { mode: "width", value: 1600 },
-  font: { loadSystemFonts: false, fontFiles: [fontDir + "DejaVuSans.ttf", fontDir + "DejaVuSans-Bold.ttf"], defaultFontFamily: "DejaVu Sans" },
-}).render().asPng();
-fs.writeFileSync(path.join(OUT_DIR, "impacts.png"), png);
-fs.writeFileSync(path.join(OUT_DIR, "impacts.json"), JSON.stringify({ generated: now.toISOString(), impacts: result.impacts, quiet: result.quiet, missing: result.missing }, null, 2));
+writeOutputs(OUT_DIR, "impacts", svg, { generated: now.toISOString(), impacts: result.impacts, quiet: result.quiet, missing: result.missing });
 console.log(`Wrote ${OUT_DIR}/impacts.png  (${result.impacts.length} impacts: ${result.impacts.map(i => i.title).join(", ") || "none"})`);
 if (result.missing.length) console.log(`Missing sources: ${result.missing.join(", ")}`);

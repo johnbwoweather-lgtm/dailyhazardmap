@@ -1,5 +1,5 @@
 // Shared helpers for the BWO impact maps (base map, geometry, fetching, PNG output)
-import { geoAlbers, geoPath, geoCentroid } from "d3-geo";
+import { geoAlbers, geoPath, geoCentroid, geoArea } from "d3-geo";
 import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
@@ -46,17 +46,28 @@ export async function getPaged(name, baseUrl, fixtures) {
 }
 
 // ---------- geometry
-const ringArea = r => { let a = 0; for (let i = 0, n = r.length - 1; i < n; i++) a += (r[i + 1][0] - r[i][0]) * (r[i + 1][1] + r[i][1]); return a; };
-const rewindPoly = rings => rings.map((r, i) => { const cw = ringArea(r) > 0; return (i === 0) === cw ? r : r.slice().reverse(); });
-function rewind(f) {
+const ringArea = r => { let a = 0; for (let i = 0, n = r.length - 1; i < n; i++) a += (r[i + 1][0] - r[i][0]) * (r[i + 1][1] + r[i][1]); return a; }; // >0 = clockwise
+// Drop slivers: rings with fewer than 4 points or (almost) no area. NOAA data contains these,
+// and the map library can mistake them for "everything except this sliver", painting the whole map.
+const goodRing = r => r && r.length >= 4 && Math.abs(ringArea(r)) > 1e-6;
+function fixPoly(rings) {
+  if (!goodRing(rings[0])) return null;
+  return rings.filter(goodRing).map((r, i) => { const cw = ringArea(r) > 0; return (i === 0) === cw ? r : r.slice().reverse(); });
+}
+function fixFeature(f) {
   const g = f && f.geometry; if (!g) return null;
-  if (g.type === "Polygon") g.coordinates = rewindPoly(g.coordinates);
-  else if (g.type === "MultiPolygon") g.coordinates = g.coordinates.map(rewindPoly);
-  else return null;
+  let polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : null;
+  if (!polys) return null;
+  polys = polys.map(fixPoly).filter(Boolean);
+  if (!polys.length) return null;
+  f.geometry = polys.length === 1 ? { type: "Polygon", coordinates: polys[0] } : { type: "MultiPolygon", coordinates: polys };
+  // Safety net: anything bigger than the whole lower 48 (~0.25 steradians) is inside-out; flip it or drop it
+  if (geoArea(f) > 2 * Math.PI) f.geometry.coordinates = f.geometry.type === "Polygon" ? f.geometry.coordinates.map(r => r.slice().reverse()) : f.geometry.coordinates.map(p => p.map(r => r.slice().reverse()));
+  if (geoArea(f) > 0.6) return null;
   return f;
 }
 const inLower48 = f => { const [x, y] = geoCentroid(f); return x > -126 && x < -65 && y > 23.5 && y < 50; };
-export const clean = fc => (fc && fc.features ? fc.features.map(rewind).filter(f => f && inLower48(f)) : []);
+export const clean = fc => (fc && fc.features ? fc.features.map(fixFeature).filter(f => f && inLower48(f)) : []);
 
 // ---------- base map
 const us = JSON.parse(fs.readFileSync(new URL("./node_modules/us-atlas/states-10m.json", import.meta.url)));
@@ -128,14 +139,28 @@ export function wrap(text, max) {
   for (const w of words) { if ((cur + " " + w).trim().length > max) { lines.push(cur.trim()); cur = w; } else cur += " " + w; }
   if (cur.trim()) lines.push(cur.trim()); return lines;
 }
+// Fonts: bundled files in ./fonts if they were uploaded, plus the computer's own fonts as a backup
+export function fontOptions() {
+  const dir = new URL("./fonts/", import.meta.url).pathname;
+  const files = ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"].map(f => dir + f).filter(f => fs.existsSync(f));
+  if (!files.length) console.warn("fonts/ folder not found - using system fonts");
+  return { loadSystemFonts: true, fontFiles: files, defaultFontFamily: "DejaVu Sans" };
+}
+const INDEX_HTML = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BWO Weather Impacts</title>
+<style>body{margin:0;padding:16px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933}main{max-width:800px;margin:0 auto}
+img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}h2{font-size:18px;color:#0f2a3d;margin:18px 0 8px}p{font-size:13px;color:#5f6b78}</style></head>
+<body><main><h2>Today</h2><img class="map" data-src="impacts.png" alt="Map and summary of today's national weather impacts">
+<h2>Week ahead</h2><img class="map" data-src="week.png" alt="Map and day-by-day summary of weather hazards for the next seven days">
+<p>Updated automatically each morning from NOAA Storm Prediction Center, Weather Prediction Center and National Weather Service data.</p></main>
+<script>document.querySelectorAll("img.map").forEach(function(i){i.src=i.dataset.src+"?t="+Date.now();});</script></body></html>
+`;
 export function writeOutputs(dir, base, svg, json) {
   fs.mkdirSync(dir, { recursive: true });
+  const idx = path.join(dir, "index.html"); if (!fs.existsSync(idx)) fs.writeFileSync(idx, INDEX_HTML); // web page, in case docs/ wasn't uploaded
   fs.writeFileSync(path.join(dir, `${base}.svg`), svg);
-  const fontDir = new URL("./fonts/", import.meta.url).pathname;
-  const png = new Resvg(svg, {
-    fitTo: { mode: "width", value: 1600 },
-    font: { loadSystemFonts: false, fontFiles: [fontDir + "DejaVuSans.ttf", fontDir + "DejaVuSans-Bold.ttf"], defaultFontFamily: "DejaVu Sans" },
-  }).render().asPng();
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: 1600 }, font: fontOptions() }).render().asPng();
   fs.writeFileSync(path.join(dir, `${base}.png`), png);
   if (json) fs.writeFileSync(path.join(dir, `${base}.json`), JSON.stringify(json, null, 2));
 }
