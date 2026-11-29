@@ -1,0 +1,263 @@
+// BWO extended hazards outlooks in the same style as the daily maps
+//   node outlook.mjs                  -> docs/days3-7.png and docs/days8-14.png (live data)
+//   node outlook.mjs --fixtures DIR   -> saved files instead (testing)
+// Days 3-7:  WPC Days 3-7 Hazards (precipitation, temperature, wildfire/drought)
+// Days 8-14: CPC Week-2 Hazards (composite + Slight/Moderate/High risk probabilistic areas)
+import { geoArea } from "d3-geo";
+import fs from "fs";
+import path from "path";
+import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
+
+const args = process.argv.slice(2);
+const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
+const now = FIX && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
+const ymd = d => d.toLocaleDateString("en-CA", { timeZone: TZ });
+const TODAY = ymd(now);
+const addDays = (s, n) => new Date(Date.parse(s + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const diff = (a, b) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 864e5);
+const dayInfo = s => { const d = new Date(Date.parse(s + "T12:00:00Z")); return {
+  short: d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+  md: d.toLocaleDateString("en-US", { month: "numeric", day: "numeric", timeZone: "UTC" }),
+  mon: d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) }; };
+
+// ---------------------------------------------------------------- sources
+const HZD = `${MS}/vector/rest/services/hazards/cpc_weather_hazards/MapServer`;
+const q = layer => `${HZD}/${layer}/query?where=1%3D1&outFields=label,start_date,end_date${BBOX}${GEO}`;
+const CPC = "https://www.cpc.ncep.noaa.gov/products/predictions/threats";
+const PROB_KML = ["prcp_prob_D8_14", "snow_prob_D8_14", "wind_prob_D8_14", "temp_prob_D8_14", "excess_heat_prob_D8_14"];
+
+async function getText(name, url) {
+  if (FIX) { const f = path.join(FIX, `${name}.kml`); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null; }
+  for (let a = 1; a <= 3; a++) {
+    try { const r = await fetch(url, { headers: { "User-Agent": "BWO-impacts-map (github actions)" } }); if (r.ok) return await r.text(); if (r.status < 500) return null; }
+    catch (e) { console.warn(`${name}: ${e.message}`); }
+    await new Promise(r => setTimeout(r, 3000 * a));
+  }
+  return null;
+}
+
+// Minimal KML reader for CPC's files: name, Start_Date / End_Date (M/D/YYYY) and polygons
+function parseKML(text) {
+  if (!text) return null;
+  const decode = s => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/<!\[CDATA\[|\]\]>/g, "");
+  const coords = s => s.trim().split(/\s+/).map(t => t.split(",").slice(0, 2).map(Number)).filter(p => p.length === 2 && p.every(isFinite));
+  const toISO = m => m ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : null;
+  const feats = [];
+  for (const pm of text.match(/<Placemark[\s\S]*?<\/Placemark>/g) || []) {
+    const name = ((pm.match(/<name>([\s\S]*?)<\/name>/) || [])[1] || "").trim();
+    const desc = decode((pm.match(/<description>([\s\S]*?)<\/description>/) || [])[1] || "").replace(/<[^>]+>/g, " ");
+    const start = toISO(/Start_Date\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(desc));
+    const end = toISO(/End_Date\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(desc)) || start;
+    const polys = [];
+    for (const pg of pm.match(/<Polygon[\s\S]*?<\/Polygon>/g) || []) {
+      const outer = (pg.match(/<outerBoundaryIs>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>/) || [])[1];
+      if (!outer) continue;
+      const inners = [...pg.matchAll(/<innerBoundaryIs>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>/g)].map(m => coords(m[1]));
+      polys.push([coords(outer), ...inners]);
+    }
+    if (polys.length && name) feats.push({ type: "Feature", properties: { label: name, start, end }, geometry: { type: "MultiPolygon", coordinates: polys } });
+  }
+  return { type: "FeatureCollection", features: feats };
+}
+
+// ---------------------------------------------------------------- hazard vocabulary
+const HZ = {
+  severe: { title: "Severe storms", tag: "SEVERE", color: "#e8a800" },
+  flood: { title: "Heavy rain & flooding", tag: "RAIN", color: "#1f8fcf" },
+  winter: { title: "Snow & ice", tag: "SNOW/ICE", color: "#5b7fd6" },
+  cold: { title: "Hazardous cold", tag: "COLD", color: "#3fb7c9" },
+  warm: { title: "Much above normal temps", tag: "WARM", color: "#f08c00" },
+  heat: { title: "Hazardous heat", tag: "HEAT", color: "#e4572e" },
+  wind: { title: "High winds", tag: "WIND", color: "#b8894a" },
+  coastal: { title: "High seas & waves", tag: "WAVES", color: "#8e44ad" },
+  fire: { title: "Wildfire risk", tag: "FIRE", color: "#d9480f" },
+  drought: { title: "Drought", tag: "DROUGHT", color: "#a07c32" },
+};
+const COMPOSITE = {
+  "Severe Weather": ["severe", 2, "SEVERE", "Severe storms possible"],
+  "Heavy Rain": ["flood", 1, "RAIN", "Heavy rain"], "Heavy Precipitation": ["flood", 1, "RAIN", "Heavy precipitation"],
+  "Flooding Possible": ["flood", 1, "POSS", "Flooding possible"], "Flooding Likely": ["flood", 2, "LIKELY", "Flooding likely"],
+  "Flooding Occurring or Imminent": ["flood", 3, "FLOODING", "Flooding occurring or imminent"],
+  "Heavy Snow": ["winter", 2, "SNOW", "Heavy snow"], "Freezing Rain": ["winter", 2, "ICE", "Freezing rain"], "Heavy Ice": ["winter", 3, "ICE", "Heavy ice"],
+  "Hazardous Cold": ["cold", 2, "COLD", "Hazardous cold"], "Much Below Normal Temperatures": ["cold", 2, "COLD", "Much below normal temperatures"],
+  "Frost/Freeze": ["cold", 1, "FREEZE", "Frost/freeze"],
+  "Much Above Normal Temperatures": ["warm", 1, "WARM", "Much above normal temperatures"],
+  "Hazardous Heat": ["heat", 2, "HEAT", "Hazardous heat"], "Excessive Heat": ["heat", 3, "HEAT", "Excessive heat"],
+  "High Winds": ["wind", 2, "WIND", "High winds"], "Significant Waves": ["coastal", 1, "WAVES", "Significant waves"],
+  "Critical Wildfire Risk": ["fire", 2, "FIRE", "Critical wildfire risk"],
+  "Severe Drought": ["drought", 1, "DROUGHT", "Severe drought"], "Rapid Onset Drought Risk": ["drought", 2, "RAPID", "Rapid onset drought risk"],
+};
+// When CPC's probabilistic files load, they replace these composite labels (same areas, but with risk levels)
+const PROB_REPLACES = new Set(["Heavy Precipitation", "Heavy Rain", "Heavy Snow", "High Winds", "Much Above Normal Temperatures", "Much Below Normal Temperatures", "Excessive Heat", "Hazardous Heat", "Hazardous Cold"]);
+function probHazard(label) {
+  const m = /^(Slight|Moderate|High)\s+Risk\s+of\s+(.+)$/i.exec(label.trim()); if (!m) return null;
+  const lv = { slight: 1, moderate: 2, high: 3 }[m[1].toLowerCase()], what = m[2];
+  const hz = /precip|rain/i.test(what) ? "flood" : /snow/i.test(what) ? "winter" : /wind/i.test(what) ? "wind"
+    : /heat/i.test(what) ? "heat" : /below|cold/i.test(what) ? "cold" : /above|warm/i.test(what) ? "warm" : null;
+  return hz ? [hz, lv, ["", "SLGT", "MDT", "HIGH"][lv], `${m[1]} risk of ${what.toLowerCase()}`] : null;
+}
+const TEXT = {
+  severe: ["", "Some thunderstorms could be strong to severe.", "Some thunderstorms could be strong to severe.", "Severe thunderstorms likely; watch for updates."],
+  flood: ["", "Periods of heavy rain; some flooding possible.", "Heavy rain likely; flooding possible.", "Heavy rain and flooding likely."],
+  winter: ["", "Snow or ice could affect travel.", "Heavy snow or ice possible; plan for travel delays.", "Heavy snow or ice likely; travel may be dangerous."],
+  cold: ["", "Freezing temperatures; protect plants, pets and pipes.", "Hazardous cold possible; dress in layers.", "Dangerous cold likely."],
+  warm: ["", "Temperatures well above normal for the season.", "Temperatures well above normal for the season.", "Record warmth possible."],
+  heat: ["", "Hot conditions possible; plan for breaks and water.", "Hazardous heat possible.", "Dangerous heat likely."],
+  wind: ["", "Gusty winds possible.", "High winds possible; secure loose objects.", "Damaging winds likely."],
+  coastal: ["", "Rough seas and large waves possible.", "Rough seas and large waves likely.", "Dangerous seas likely."],
+  fire: ["", "Dry, windy weather could help fires spread.", "Critical wildfire conditions possible.", "Extremely critical wildfire conditions."],
+  drought: ["", "Drought may persist or worsen.", "Drought could develop or worsen quickly.", "Rapidly worsening drought."],
+};
+const ORDER = ["severe", "flood", "winter", "cold", "heat", "warm", "wind", "coastal", "fire", "drought"];
+
+// ---------------------------------------------------------------- build events for one period
+function eventsFrom(fcs, probFcs, missing) {
+  const ev = [];
+  const probLoaded = probFcs && probFcs.some(Boolean);
+  for (const [fc, name] of fcs) {
+    if (!fc) { missing.push(name); continue; }
+    for (const f of clean(fc)) {
+      const p = f.properties; const m = COMPOSITE[p.label]; if (!m) continue;
+      if (probLoaded && PROB_REPLACES.has(p.label)) continue;
+      const s = p.start_date ? new Date(+p.start_date).toISOString().slice(0, 10) : null;
+      const e = p.end_date ? new Date(+p.end_date).toISOString().slice(0, 10) : s;
+      if (s) ev.push({ hz: m[0], level: m[1], label: m[2], long: m[3], start: s, end: e || s, f });
+    }
+  }
+  if (probFcs) probFcs.forEach((fc, i) => {
+    if (!fc) { missing.push(`CPC ${PROB_KML[i].replace("_prob_D8_14", "").replace("prcp", "precipitation").replace("excess_heat", "heat")} risk`); return; }
+    for (const f of clean(fc)) {
+      const m = probHazard(f.properties.label || ""); if (!m || !f.properties.start) continue;
+      ev.push({ hz: m[0], level: m[1], label: m[2], long: m[3], start: f.properties.start, end: f.properties.end || f.properties.start, f });
+    }
+  });
+  return ev;
+}
+
+function summarize(ev, days) {
+  const rows = [];
+  for (const hz of ORDER) {
+    const e = ev.filter(x => x.hz === hz); if (!e.length) continue;
+    const cells = days.map(d => { const on = e.filter(x => x.start <= d && d <= x.end); return on.length ? on.reduce((m, x) => x.level > m.level ? x : m) : null; });
+    if (!cells.some(Boolean)) continue;
+    const peak = cells.reduce((m, c) => c && (!m || c.level > m.level) ? c : m, null);
+    const peakStates = statesOf(e.filter(x => x.level === peak.level).map(x => x.f), 0.12);
+    rows.push({ hz, cells, peak, peakStates, states: [...new Set([...statesOf(e.map(x => x.f)), ...peakStates])].sort(), when: ranges(cells.map((c, i) => c ? i : -1).filter(i => i >= 0), days), text: TEXT[hz][Math.min(peak.level, 3)] });
+  }
+  return rows;
+}
+function ranges(ix, days) {
+  const parts = []; let s = null, p = null;
+  for (const i of ix) { if (s === null) s = p = i; else if (i === p + 1) p = i; else { parts.push([s, p]); s = p = i; } }
+  if (s !== null) parts.push([s, p]);
+  return parts.map(([a, b]) => a === b ? dayInfo(days[a]).mon : `${dayInfo(days[a]).mon}–${dayInfo(days[b]).mon.replace(/^\w+ /, m => dayInfo(days[a]).mon.startsWith(m) ? "" : m)}`).join(", ");
+}
+
+// ---------------------------------------------------------------- draw (same look as the daily maps)
+function draw({ title, days, rows, ev, missing, sourceLine }) {
+  const W = 1200, MAP_TOP = 96, MAP_H = 610;
+  const gp = makeProjection(W, MAP_TOP, MAP_H);
+  const op = lv => Math.min(0.55, 0.14 + 0.12 * lv);
+  const DRAW = ["drought", "warm", "cold", "heat", "fire", "wind", "coastal", "winter", "flood", "severe"];
+  let layers = ""; const seen = new Set();
+  for (const x of ev.slice().sort((a, b) => DRAW.indexOf(a.hz) - DRAW.indexOf(b.hz) || a.level - b.level)) {
+    const key = `${x.hz}|${x.level}|${geoArea(x.f).toFixed(9)}`; if (seen.has(key)) continue; seen.add(key);
+    const d = gp(x.f); if (!d) continue; const c = HZ[x.hz].color;
+    layers += `<path d="${d}" fill="${c}" fill-opacity="${op(x.level)}" stroke="${c}" stroke-width="1.2" stroke-opacity="0.85"/>`;
+  }
+  // Tags on each hazard's strongest area, with its dates
+  const tags = []; let tagSvg = "";
+  for (const r of rows) {
+    const cand = ev.filter(x => x.hz === r.hz && x.level === r.peak.level);
+    const big = cand.reduce((m, x) => geoArea(x.f) > geoArea(m.f) ? x : m, cand[0]);
+    const pt = gp.centroid(big.f); if (!pt || isNaN(pt[0])) continue;
+    const s = dayInfo(big.start).mon, e = dayInfo(big.end).mon;
+    const label = `${HZ[r.hz].tag} · ${s === e ? s : `${s}–${e.split(" ")[0] === s.split(" ")[0] ? e.split(" ")[1] : e}`}`.toUpperCase();
+    const w = label.length * 8.6 + 20; let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = pt[1] - 14;
+    while (tags.some(t => Math.abs(t.x - (x + w / 2)) < (t.w + w) / 2 && Math.abs(t.y - y) < 28)) y += 30;
+    tags.push({ x: x + w / 2, y, w });
+    tagSvg += `<g><rect x="${x}" y="${y}" width="${w}" height="26" rx="13" fill="${HZ[r.hz].color}" stroke="#fff" stroke-width="2"/><text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${esc(label)}</text></g>`;
+  }
+  // Day-by-day grid
+  const GT = MAP_TOP + MAP_H + 18, LBL = 250, colW = (W - 60 - LBL) / days.length, RH = 44;
+  let grid = `<text x="30" y="${GT + 22}" font-size="18" font-weight="700" fill="#0f2a3d">Day by day</text>`;
+  days.forEach((d, i) => { const di = dayInfo(d), x = 30 + LBL + i * colW + colW / 2;
+    grid += `<text x="${x}" y="${GT + 16}" text-anchor="middle" font-size="15" font-weight="700" fill="#0f2a3d">${di.short.toUpperCase()}</text><text x="${x}" y="${GT + 34}" text-anchor="middle" font-size="13" fill="#5f6b78">${di.md}</text>`; });
+  rows.forEach((r, k) => {
+    const y = GT + 46 + k * RH, c = HZ[r.hz].color;
+    grid += `<rect x="30" y="${y}" width="${W - 60}" height="${RH - 6}" rx="6" fill="#fff" stroke="#e2e5e9"/><rect x="30" y="${y}" width="7" height="${RH - 6}" rx="3" fill="${c}"/>
+      <text x="48" y="${y + 25}" font-size="16" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>`;
+    r.cells.forEach((cell, i) => {
+      const x = 30 + LBL + i * colW + 4;
+      if (!cell) { grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="#f1f3f5"/>`; return; }
+      const o = Math.min(1, 0.4 + 0.2 * cell.level);
+      grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="${c}" fill-opacity="${o}"/><text x="${x + (colW - 8) / 2}" y="${y + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${o > 0.6 ? "#fff" : "#0f2a3d"}">${esc(cell.label)}</text>`;
+    });
+  });
+  if (!rows.length) grid += `<text x="30" y="${GT + 72}" font-size="17" fill="#1f2933">No hazards are highlighted for this period.</text>`;
+  let y0 = GT + 46 + Math.max(1, rows.length) * RH + 12;
+
+  // Cards
+  const cW = (W - 60 - 24) / 2, py = [y0, y0]; let cards = "";
+  for (const r of rows) {
+    const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (cW + 24), cy = py[col], c = HZ[r.hz].color;
+    const level = r.peak.long; const fits = HZ[r.hz].title.length * 12 + r.when.length * 9.7 < cW - 50; const off = fits ? 0 : 22;
+    const where = r.states.length ? wrap(listStates(r.states, 14), 60) : [];
+    const body = wrap(`${level}${r.peakStates.length ? ` (${listStates(r.peakStates, 6)})` : ""}. ${r.text}`, 56);
+    const h = 60 + off + where.length * 20 + 10 + body.length * 22 + 6;
+    cards += `<g><rect x="${x}" y="${cy}" width="${cW}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/><rect x="${x}" y="${cy}" width="7" height="${h}" rx="3" fill="${c}"/>
+      <text x="${x + 24}" y="${cy + 31}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
+      ${fits ? `<text x="${x + cW - 16}" y="${cy + 30}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${esc(r.when.toUpperCase())}</text>` : `<text x="${x + 24}" y="${cy + 54}" font-size="14" font-weight="700" fill="${c}">${esc(r.when.toUpperCase())}</text>`}
+      ${where.map((l, k) => `<text x="${x + 24}" y="${cy + 55 + off + k * 20}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
+      ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + off + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
+    py[col] += h + 14;
+  }
+  const footY = Math.max(...py) + 6, H = footY + (missing.length ? 74 : 52);
+  const a = dayInfo(days[0]), b = dayInfo(days[days.length - 1]);
+  const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="DejaVu Sans">
+<rect width="${W}" height="${H}" fill="#f4f6f8"/><rect width="${W}" height="${MAP_TOP - 10}" fill="#0f2a3d"/>
+<text x="30" y="46" font-size="32" font-weight="700" fill="#fff">${esc(title)}</text>
+<text x="30" y="74" font-size="18" fill="#b9def2">${esc(`${a.short} ${a.mon} – ${b.short} ${b.mon}`)}</text>
+<text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">Updated ${esc(time)} CT</text>
+<rect x="20" y="${MAP_TOP}" width="${W - 40}" height="${MAP_H}" rx="10" fill="#dbe9f5"/>
+<path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+<g>${layers}</g>
+<path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/><path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.1"/>
+${tagSvg}
+<text x="${W - 34}" y="${MAP_TOP + MAP_H - 14}" text-anchor="end" font-size="13" fill="#5f6b78">Darker = higher risk</text>
+${grid}${cards}
+<text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">${esc(sourceLine)}</text>
+<text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Extended outlooks are less certain and may change. Generated automatically; see official products for detail.</text>
+${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
+</svg>`;
+}
+
+// ---------------------------------------------------------------- main
+const g = (n, u) => getJSON(n, u, FIX);
+const [t37, p37, w37, t814, p814, w814] = await Promise.all([g("t37", q(1)), g("p37", q(4)), g("w37", q(7)), g("t814", q(3)), g("p814", q(6)), g("w814", q(8))]);
+const probs = await Promise.all(PROB_KML.map(n => getText(n, `${CPC}/${n}.kml`).then(parseKML)));
+
+let failures = 0;
+for (const period of [
+  { key: "days3-7", title: "Days 3–7 Hazards Outlook", n: 5, offset: 3, fcs: [[t37, "WPC temperature hazards"], [p37, "WPC precipitation hazards"], [w37, "WPC wildfire/drought"]], probs: null,
+    sourceLine: "Source: NOAA Weather Prediction Center Days 3–7 U.S. Hazards Outlook." },
+  { key: "days8-14", title: "Days 8–14 Hazards Outlook", n: 7, offset: 8, fcs: [[t814, "CPC temperature hazards"], [p814, "CPC precipitation hazards"], [w814, "CPC wildfire/drought"]], probs,
+    sourceLine: "Source: NOAA Climate Prediction Center Week-2 U.S. Hazards Outlook (composite and probabilistic)." },
+]) {
+  const missing = [];
+  const ev = eventsFrom(period.fcs, period.probs, missing);
+  const allMissing = period.fcs.every(([fc]) => !fc) && (!period.probs || period.probs.every(x => !x));
+  if (allMissing) { console.error(`${period.key}: all sources failed - keeping the previous image`); failures++; continue; }
+  // The outlook's own dates decide the columns (forecasts issued yesterday afternoon start a day earlier)
+  const starts = ev.map(x => x.start).sort();
+  let first = starts.length ? starts[0] : addDays(TODAY, period.offset);
+  if (Math.abs(diff(first, addDays(TODAY, period.offset))) > 2) first = addDays(TODAY, period.offset);
+  const days = [...Array(period.n)].map((_, i) => addDays(first, i));
+  const rows = summarize(ev, days);
+  const svg = draw({ title: period.title, days, rows, ev, missing, sourceLine: period.sourceLine });
+  writeOutputs("docs", period.key, svg, { generated: now.toISOString(), days, hazards: rows.map(r => ({ hazard: r.hz, when: r.when, peak: r.peak.long, states: r.states, cells: r.cells.map(c => c && c.label) })), missing });
+  console.log(`Wrote docs/${period.key}.png  (${rows.map(r => `${HZ[r.hz].title}: ${r.when}`).join("; ") || "no hazards"})`);
+  if (missing.length) console.log(`  missing: ${missing.join(", ")}`);
+}
+if (failures === 2) process.exit(1);

@@ -153,12 +153,14 @@ const INDEX_HTML = `<!DOCTYPE html>
 img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}h2{font-size:18px;color:#0f2a3d;margin:18px 0 8px}p{font-size:13px;color:#5f6b78}</style></head>
 <body><main><h2>Today</h2><img class="map" data-src="impacts.png" alt="Map and summary of today's national weather impacts">
 <h2>Week ahead</h2><img class="map" data-src="week.png" alt="Map and day-by-day summary of weather hazards for the next seven days">
+<h2>Days 3–7</h2><img class="map" data-src="days3-7.png" alt="Days 3 to 7 hazards outlook map and summary">
+<h2>Days 8–14</h2><img class="map" data-src="days8-14.png" alt="Days 8 to 14 hazards outlook map and summary">
 <p>Updated automatically each morning from NOAA Storm Prediction Center, Weather Prediction Center and National Weather Service data.</p></main>
 <script>document.querySelectorAll("img.map").forEach(function(i){i.src=i.dataset.src+"?t="+Date.now();});</script></body></html>
 `;
 export function writeOutputs(dir, base, svg, json) {
   fs.mkdirSync(dir, { recursive: true });
-  const idx = path.join(dir, "index.html"); if (!fs.existsSync(idx)) fs.writeFileSync(idx, INDEX_HTML); // web page, in case docs/ wasn't uploaded
+  const idx = path.join(dir, "index.html"); fs.writeFileSync(idx, INDEX_HTML); // web page, in case docs/ wasn't uploaded
   fs.writeFileSync(path.join(dir, `${base}.svg`), svg);
   const png = new Resvg(svg, { fitTo: { mode: "width", value: 1600 }, font: fontOptions() }).render().asPng();
   fs.writeFileSync(path.join(dir, `${base}.png`), png);
