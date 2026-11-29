@@ -43,7 +43,7 @@ async function load() {
   const g = (n, u) => getJSON(n, u, FIX);
   const spc = await Promise.all(SPC_LAYERS.map((l, i) => g(`spc${i + 1}`, q(SPC, l, i < 3 ? "label,dn,valid" : "dn,idp_source", i < 3 ? "label%3C%3E%27TSTM%27" : "1%3D1"))));
   const ero = await Promise.all([0, 1, 2, 3, 4].map(l => g(`ero${l + 1}`, q(ERO, l, "outlook,dn,valid_time"))));
-  const fire = await Promise.all(FIRE_LAYERS.map((l, i) => g(`fire${i + 1}`, q(FIRE, l, "dn,label,valid"))));
+  const fire = await Promise.all(FIRE_LAYERS.map((l, i) => g(`fire${i + 1}`, q(FIRE, l, "*"))));
   const wpcp = await g("wpcp", `${q(WPC37, 4, "label,start_date,end_date")}${BBOX}`);
   const wpct = await g("wpct", `${q(WPC37, 1, "label,start_date,end_date")}${BBOX}`);
   const where = encodeURIComponent(`prod_type IN (${ALERT_TYPES.map(a => `'${a}'`).join(",")})`);

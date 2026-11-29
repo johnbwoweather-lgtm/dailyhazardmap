@@ -7,6 +7,7 @@ import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
 import path from "path";
+import { statesOf, listStates } from "./lib.mjs";
 
 const OUT_DIR = "docs";
 const args = process.argv.slice(2);
@@ -50,7 +51,7 @@ async function getJSON(name, url) {
       const res = await fetch(url, { headers: { "User-Agent": "BWO-impacts-map (github actions)" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const j = await res.json();
-      if (j.error) throw new Error(JSON.stringify(j.error));
+      if (j.error) { if (j.error.code >= 400 && j.error.code < 500) { console.warn(`${name}: ${JSON.stringify(j.error)}`); return null; } throw new Error(JSON.stringify(j.error)); }
       return j;
     } catch (e) {
       console.warn(`${name}: attempt ${attempt} failed: ${e.message}`);
@@ -97,30 +98,6 @@ const borders = mesh(us, { type: "GeometryCollection", geometries: stateGeoms },
 const states = feature(us, { type: "GeometryCollection", geometries: stateGeoms }).features;
 const ABBR = { "01":"AL","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","11":"DC","12":"FL","13":"GA","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD","25":"MA","26":"MI","27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ","35":"NM","36":"NY","37":"NC","38":"ND","39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC","46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA","53":"WA","54":"WV","55":"WI","56":"WY" };
 
-// Which states does a set of polygons cover? Samples a grid of points inside each polygon
-// (area-weighted) and keeps states holding at least `minShare` of the sampled area.
-const stateBoxes = states.map(s => ({ s, b: geoBounds(s) }));
-function stateAt(pt) {
-  for (const { s, b } of stateBoxes) {
-    if (pt[0] < b[0][0] || pt[0] > b[1][0] || pt[1] < b[0][1] || pt[1] > b[1][1]) continue;
-    if (geoContains(s, pt)) return s.id;
-  }
-  return null;
-}
-function statesOf(feats, minShare = 0.04) {
-  const count = new Map(); let total = 0;
-  for (const f of feats) {
-    const [[x0, y0], [x1, y1]] = geoBounds(f);
-    const step = Math.max(0.05, Math.min(0.25, Math.sqrt(((x1 - x0) * (y1 - y0)) / 300)));
-    const pts = [];
-    for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) if (geoContains(f, [x, y])) pts.push([x, y]);
-    let w = step * step; // each grid point stands for one grid cell of area
-    if (!pts.length) { pts.push(geoCentroid(f)); w = Math.max(0.0025, (x1 - x0) * (y1 - y0) / 2); }
-    for (const pt of pts) { const id = stateAt(pt); if (id) { count.set(id, (count.get(id) || 0) + w); total += w; } }
-  }
-  return [...count].filter(([, c]) => c / total >= minShare).map(([id]) => ABBR[id]).filter(Boolean).sort();
-}
-const listStates = (arr, max = 12) => arr.length <= max ? arr.join(", ") : `${arr.slice(0, max).join(", ")} +${arr.length - max} more`;
 
 // ---------------------------------------------------------------- build the impact list
 const COLORS = {
