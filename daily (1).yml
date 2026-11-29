@@ -1,0 +1,72 @@
+name: Build daily impacts maps
+
+on:
+  schedule:
+    # Times are UTC. 10:30 UTC = 4:30 AM CST (winter) / 5:30 AM CDT (summer), ahead of the 6 AM email.
+    - cron: "30 10 * * *"
+    # Refreshes after SPC's later updates, so people who open the email later see newer data.
+    - cron: "15 14 * * *"
+    - cron: "45 17 * * *"
+    # Keep-alive: GitHub pauses schedules after 60 days without repository activity.
+    - cron: "0 12 1 * *"
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: impacts
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Install map fonts
+        run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core || echo "::warning::could not install fonts"
+      - name: Keep the current images as a fallback
+        # If NOAA is down, the last good image stays online instead of disappearing.
+        run: |
+          mkdir -p docs
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
+          for f in impacts.png impacts.svg impacts.json week.png week.svg week.json; do
+            if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
+          done
+      - name: Draw today's map
+        run: node render.mjs || echo "::warning::Today's map could not be built; keeping the previous one"
+      - name: Draw the week-ahead map
+        run: node week.mjs || echo "::warning::Week-ahead map could not be built; keeping the previous one"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  keepalive:
+    if: github.event.schedule == '0 12 1 * *'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "Monthly keep-alive"
+          git push
