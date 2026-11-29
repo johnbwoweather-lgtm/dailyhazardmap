@@ -1,0 +1,14 @@
+{
+  "name": "bwo-impacts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds a daily national weather impacts map from NOAA GIS data",
+  "scripts": { "build": "node render.mjs" },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1"
+  }
+}
