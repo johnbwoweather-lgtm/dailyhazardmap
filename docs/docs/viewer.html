@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Water Outlook · Map Viewer</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    background: rgba(40, 44, 52, 0.55);
+    color: #1f2933;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    background: #fff; border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    width: 100%; max-width: 1100px; max-height: calc(100vh - 48px);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding: 16px 16px 14px 20px; border-bottom: 1px solid #e2e5e9;
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.3; color: #1f2933; }
+  .sub { margin-top: 4px; font-size: 13px; color: #6b7280; }
+  .close {
+    flex: none; width: 34px; height: 32px; border: 1px solid #cfd4da; border-radius: 6px;
+    background: #fff; font-size: 18px; line-height: 1; color: #1f2933; cursor: pointer;
+  }
+  .close:hover { background: #f3f4f6; }
+  .body { padding: 16px 20px; overflow: auto; text-align: center; }
+  .body img { max-width: 100%; max-height: calc(100vh - 220px); height: auto; cursor: zoom-in; border-radius: 4px; }
+  .body.full img { max-width: none; max-height: none; cursor: zoom-out; }
+  .hint { font-size: 12px; color: #6b7280; margin-top: 8px; }
+  .foot { padding: 12px 20px 16px; border-top: 1px solid #e2e5e9; font-size: 15px; }
+  .foot a { color: #0277bd; text-decoration: none; }
+  .foot a:hover { text-decoration: underline; }
+  .msg { padding: 40px 20px; text-align: center; color: #6b7280; }
+  @media (max-width: 600px) { body { padding: 8px; } .card { max-height: calc(100vh - 16px); } .body { padding: 10px; } }
+</style>
+</head>
+<body>
+<div class="card" role="dialog" aria-modal="true" aria-labelledby="title">
+  <div class="head">
+    <div>
+      <h1 id="title">Map</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <button class="close" id="close" aria-label="Close">&times;</button>
+  </div>
+  <div class="body" id="body"></div>
+  <div class="foot" id="foot" hidden></div>
+</div>
+<script>
+(function () {
+  // Only show images and links from these sites, so nobody can use this page to display other content.
+  var ALLOWED = [/(^|\.)noaa\.gov$/, /(^|\.)weather\.gov$/, /^ag-wx\.com$/, /^johnbwoweather-lgtm\.github\.io$/];
+  var AGENCY = [
+    [/spc\.noaa\.gov$/, "SPC · Storm Prediction Center"],
+    [/wpc\.ncep\.noaa\.gov$/, "WPC · Weather Prediction Center"],
+    [/cpc\.ncep\.noaa\.gov$/, "CPC · Climate Prediction Center"],
+    [/weather\.gov$/, "NWS · National Weather Service"],
+    [/github\.io$/, "Blue Water Outlook"]
+  ];
+  function safeUrl(v) {
+    try {
+      var u = new URL(v);
+      if (u.protocol !== "https:") return null;
+      for (var i = 0; i < ALLOWED.length; i++) if (ALLOWED[i].test(u.hostname)) return u;
+    } catch (e) {}
+    return null;
+  }
+  function agencyFor(u) {
+    if (!u) return "";
+    for (var i = 0; i < AGENCY.length; i++) if (AGENCY[i][0].test(u.hostname)) return AGENCY[i][1];
+    return "";
+  }
+
+  var p = new URLSearchParams(location.search);
+  var title = p.get("t") || "Map";
+  var img = safeUrl(p.get("img") || "");
+  var link = safeUrl(p.get("link") || "");
+  var d = (p.get("d") || "").replace(/[^0-9]/g, "");
+
+  document.getElementById("title").textContent = title;
+  document.title = title + " · Blue Water Outlook";
+  document.getElementById("sub").textContent = agencyFor(link) || agencyFor(img);
+
+  var body = document.getElementById("body");
+  if (img) {
+    var src = img.href + (d ? (img.search ? "&" : "?") + "d=" + d : "");
+    var el = document.createElement("img");
+    el.src = src; el.alt = title;
+    el.addEventListener("click", function () { body.classList.toggle("full"); });
+    el.addEventListener("error", function () {
+      body.innerHTML = ""; var m = document.createElement("div");
+      m.className = "msg"; m.textContent = "This map couldn't be loaded right now. Please try again later.";
+      body.appendChild(m);
+    });
+    body.appendChild(el);
+    var h = document.createElement("div"); h.className = "hint"; h.textContent = "Click the map to view at full resolution.";
+    body.appendChild(h);
+  } else {
+    var m = document.createElement("div"); m.className = "msg"; m.textContent = "No map to show.";
+    body.appendChild(m);
+  }
+
+  if (link) {
+    var foot = document.getElementById("foot");
+    var a = document.createElement("a");
+    a.href = link.href; a.rel = "noopener";
+    a.textContent = "Open the full product on " + link.hostname.replace(/^www\./, "") + " \u203A";
+    foot.appendChild(a); foot.hidden = false;
+  }
+
+  function closeViewer() {
+    if (history.length > 1) { history.back(); return; }
+    window.close();
+    // If the browser won't close the tab, show a friendly note.
+    setTimeout(function () {
+      document.querySelector(".card").innerHTML = '<div class="msg">You can close this tab to return to your email.</div>';
+    }, 150);
+  }
+  document.getElementById("close").addEventListener("click", closeViewer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeViewer(); });
+  document.body.addEventListener("click", function (e) { if (e.target === document.body) closeViewer(); });
+})();
+</script>
+</body>
+</html>
