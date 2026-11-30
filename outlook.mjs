@@ -8,6 +8,14 @@ import fs from "fs";
 import path from "path";
 import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
 
+// Biggest single polygon among features, so a tag lands on a real shape (not between scattered pieces)
+const biggestPart = (feats, gp) => { let best = null, ba = 0;
+  for (const f of feats) { const g = f && f.geometry; if (!g) continue;
+    for (const c of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) {
+      const p = { type: "Feature", geometry: { type: "Polygon", coordinates: c } }; const a = gp.area(p); if (a > ba) { ba = a; best = p; } } }
+  return best; };
+
+
 const args = process.argv.slice(2);
 const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
 const now = FIX && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
@@ -165,14 +173,13 @@ function draw({ title, days, rows, ev, missing, sourceLine }) {
     const d = gp(x.f); if (!d) continue; const c = HZ[x.hz].color;
     layers += `<path d="${d}" fill="${c}" fill-opacity="${op(x.level)}" stroke="${c}" stroke-width="1.2" stroke-opacity="0.85"/>`;
   }
-  // Tags on each hazard's strongest area, with its dates
+  // Tags on each hazard's main area, with its dates
   const tags = []; let tagSvg = "";
   for (const r of rows) {
-    const cand = ev.filter(x => x.hz === r.hz && x.level === r.peak.level);
-    const big = cand.reduce((m, x) => geoArea(x.f) > geoArea(m.f) ? x : m, cand[0]);
-    const pt = gp.centroid(big.f); if (!pt || isNaN(pt[0])) continue;
-    const s = dayInfo(big.start).mon, e = dayInfo(big.end).mon;
-    const label = `${HZ[r.hz].tag} · ${s === e ? s : `${s}–${e.split(" ")[0] === s.split(" ")[0] ? e.split(" ")[1] : e}`}`.toUpperCase();
+    // Tag the hazard's biggest area on the map, with the same dates as its card
+    const part = biggestPart(ev.filter(x => x.hz === r.hz).map(x => x.f), gp); if (!part) continue;
+    const pt = gp.centroid(part); if (!pt || isNaN(pt[0])) continue;
+    const label = `${HZ[r.hz].tag} · ${r.when}`.toUpperCase();
     const w = label.length * 8.6 + 20; let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = pt[1] - 14;
     while (tags.some(t => Math.abs(t.x - (x + w / 2)) < (t.w + w) / 2 && Math.abs(t.y - y) < 28)) y += 30;
     tags.push({ x: x + w / 2, y, w });

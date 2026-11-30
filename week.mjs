@@ -4,6 +4,14 @@
 import { geoCentroid, geoArea } from "d3-geo";
 import { MS, BBOX, GEO, TZ, getJSON, getPaged, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
 
+// Biggest single polygon among features, so a tag lands on a real shape (not between scattered pieces)
+const biggestPart = (feats, gp) => { let best = null, ba = 0;
+  for (const f of feats) { const g = f && f.geometry; if (!g) continue;
+    for (const c of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) {
+      const p = { type: "Feature", geometry: { type: "Polygon", coordinates: c } }; const a = gp.area(p); if (a > ba) { ba = a; best = p; } } }
+  return best; };
+
+
 const args = process.argv.slice(2);
 const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
 const now = FIX && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
@@ -192,7 +200,7 @@ function draw(rows, ev, missing) {
   const tags = []; let tagSvg = "";
   for (const r of rows) {
     const peakFeats = ev.filter(x => x.hz === r.hz && x.idx === r.peak.idx && x.level === r.peak.level).map(x => x.f);
-    const big = peakFeats.reduce((m, f) => geoArea(f) > geoArea(m) ? f : m, peakFeats[0]);
+    const big = biggestPart(peakFeats, gp); if (!big) continue;
     const pt = gp.centroid(big); if (!pt || isNaN(pt[0])) continue;
     const label = `${HZ[r.hz].tag} · ${r.peak.idx === 0 ? "TODAY" : DAYS[r.peak.idx].short.toUpperCase()}`;
     const w = label.length * 8.6 + 20; let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = pt[1] - 14;
