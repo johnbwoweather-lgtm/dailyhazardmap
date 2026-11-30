@@ -117,7 +117,7 @@ function build(data) {
   // Tropical
   const trop = top("tropical");
   if (trop) { const all = groupFeats("tropical");
-    impacts.push({ key: "tropical", title: "Tropical storm threat", level: trop.type, states: statesOf(all), text: `${plural(trop.type)} in effect. Follow local officials' instructions.` });
+    impacts.push({ key: "tropical", title: "Tropical storm threat", level: trop.type, states: statesOf(all), text: `${plural(trop.type)} in effect. Follow local officials' instructions.`, tagFeats: trop.feats });
     layers.push({ key: "tropical", feats: all, opacity: 0.45 }); }
 
   // Severe storms (SPC Day 1 + watches)
@@ -130,7 +130,7 @@ function build(data) {
       const watch = top("severe");
       let text = `${SPC_TEXT[best]} Highest risk: ${listStates(topStates, 8)} (${SPC_NAME[best]}).`;
       if (watch) text += ` ${watch.type} in effect for ${listStates(statesOf(watch.feats), 6)}.`;
-      impacts.push({ key: "severe", title: "Severe storms", level: `${SPC_NAME[best]} risk`, states: statesOf(spc), text, color: SPC_RANK[best] >= 2 ? COLORS.severe : COLORS.severeLow });
+      impacts.push({ key: "severe", title: "Severe storms", level: `${SPC_NAME[best]} risk`, states: statesOf(spc), text, color: SPC_RANK[best] >= 2 ? COLORS.severe : COLORS.severeLow, tagFeats: spc.filter(f => f.properties.label === best) });
       for (const f of spc) layers.push({ key: "severe", feats: [f], fill: SPC_RANK[f.properties.label] >= 2 ? spcColor(f.properties.label) : COLORS.severeLow, opacity: SPC_RANK[f.properties.label] >= 2 ? 0.8 : 0.4 });
     } else quiet.push("severe storms");
   } else missing.push("SPC severe outlook");
@@ -144,7 +144,8 @@ function build(data) {
     let text = best ? `${ERO_TEXT[best]}` : "";
     if (floodAlert) text += `${text ? " " : ""}${plural(floodAlert.type)} in effect.`;
     const fFeats = groupFeats("flood");
-    impacts.push({ key: "flood", title: "Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text });
+    const fTag = best ? ero.filter(f => ERO_RANK(f.properties.outlook) === best) : floodAlert.feats;
+    impacts.push({ key: "flood", title: "Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
     layers.push({ key: "flood", feats: [...ero, ...fFeats], opacity: 0.45 });
   } else if (data.ero) quiet.push("flash flooding");
 
@@ -161,7 +162,7 @@ function build(data) {
     const t = top(key);
     if (!t) { const m = new Date().getUTCMonth() + 1; const inSeason = key === "winter" ? (m >= 10 || m <= 4) : key === "heat" ? (m >= 5 && m <= 9) : false; if (alerts && inSeason) quiet.push(title.toLowerCase()); continue; }
     const all = groupFeats(key);
-    impacts.push({ key, title, level: t.type, states: statesOf(all), text: msg(t.type) });
+    impacts.push({ key, title, level: t.type, states: statesOf(all), text: msg(t.type), tagFeats: t.feats });
     layers.push({ key, feats: all, opacity: key === "wind" ? 0.3 : 0.45, hatch: key === "wind" });
   }
 
@@ -175,7 +176,7 @@ function build(data) {
     let text = best ? `${name} fire weather: dry air and wind could help fires spread.` : "";
     if (fireAlert) text += `${text ? " " : ""}${plural(fireAlert.type)} in effect.`;
     const ff = groupFeats("fire");
-    impacts.push({ key: "fire", title: "Fire weather", level: best ? name : fireAlert.type, states: statesOf([...fire, ...ff]), text });
+    impacts.push({ key: "fire", title: "Fire weather", level: best ? name : fireAlert.type, states: statesOf([...fire, ...ff]), text, tagFeats: best ? fire.filter(f => FIRE_LEVEL(f) === best) : fireAlert.feats });
     layers.push({ key: "fire", feats: [...fire, ...ff], opacity: 0.45 });
   } else if (data.fire) quiet.push("fire weather");
 
@@ -227,6 +228,34 @@ function draw({ impacts, layers, quiet, missing }, now) {
     lx += w + 14; return s;
   }).join("");
 
+  // Tags on the map: each hazard's main area, labeled like the week-ahead and outlook maps
+  const TAG = { tropical: "TROPICAL", severe: "SEVERE", flood: "FLOODING", winter: "WINTER", cold: "COLD", heat: "HEAT", wind: "WIND", coastal: "COASTAL", fog: "FOG", fire: "FIRE" };
+  const shortLevel = l => { l = String(l || "").replace(/ risk$/i, ""); const m = /(Warning|Watch|Advisory)$/.exec(l); return m ? m[1] : l; };
+  const tags = []; let tagSvg = "";
+  const TAG_MIN = MAP_TOP + 12, TAG_MAX = MAP_TOP + MAP_H - 84; // stay clear of the legend
+  for (const it of impacts) {
+    // Split into single polygons and use the biggest one, so the tag sits on a real shape
+    const parts = (it.tagFeats || []).flatMap(f => { const g = f.geometry; if (!g) return [];
+      const ps = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      return ps.map(c => ({ type: "Feature", geometry: { type: "Polygon", coordinates: c } })); }).filter(f => gp.area(f) > 0);
+    if (!parts.length) continue;
+    const big = parts.reduce((m, f) => gp.area(f) > gp.area(m) ? f : m, parts[0]);
+    let pt = gp.centroid(big); if (!pt || isNaN(pt[0])) continue;
+    const [[bx0, by0], [bx1, by1]] = gp.bounds(big);
+    const small = gp.area(big) < 2500; // tag would hide the area: put it just above, with a pointer
+    const dot = pt.slice();
+    if (small) pt = [pt[0], by0 - 26];
+    const label = `${TAG[it.key] || it.key.toUpperCase()} · ${shortLevel(it.level)}`.toUpperCase();
+    const c = it.color || COLORS[it.key];
+    const w = label.length * 8.6 + 20;
+    let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = Math.max(TAG_MIN, Math.min(TAG_MAX, pt[1] - 13));
+    const hit = yy => tags.some(t => Math.abs(t.cx - (x + w / 2)) < (t.w + w) / 2 + 4 && Math.abs(t.y - yy) < 30);
+    let tries = 0; while (hit(y) && tries++ < 12) { y += 30; if (y > TAG_MAX) y = TAG_MIN; }
+    tags.push({ cx: x + w / 2, y, w });
+    if (small) tagSvg += `<line x1="${dot[0]}" y1="${dot[1]}" x2="${Math.max(x + 13, Math.min(x + w - 13, dot[0]))}" y2="${y + 13}" stroke="${c}" stroke-width="2"/><circle cx="${dot[0]}" cy="${dot[1]}" r="4" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
+    tagSvg += `<g><rect x="${x}" y="${y}" width="${w}" height="26" rx="13" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${esc(label)}</text></g>`;
+  }
+
   // Cards
   const PANEL_TOP = MAP_TOP + MAP_H + 14, colW = (W - 60 - 24) / 2;
   const py = [PANEL_TOP, PANEL_TOP]; let cards = "";
@@ -236,14 +265,16 @@ function draw({ impacts, layers, quiet, missing }, now) {
     const c = it.color || COLORS[it.key] || "#5aa95a";
     const where = it.states.length ? listStates(it.states, 14) : "";
     const lines = wrap(it.text, 56); const whereLines = where ? wrap(where, 60) : [];
-    const h = 62 + whereLines.length * 20 + 8 + lines.length * 22 + 6;
+    const fits = !it.level || it.title.length * 12.3 + it.level.length * 9.7 < colW - 50; // title and label share a line?
+    const off = fits ? 0 : 22; // otherwise the label gets its own line under the title
+    const h = 62 + off + whereLines.length * 20 + 8 + lines.length * 22 + 6;
     cards += `<g>
       <rect x="${x}" y="${y}" width="${colW}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/>
       <rect x="${x}" y="${y}" width="7" height="${h}" rx="3" fill="${c}"/>
       <text x="${x + 24}" y="${y + 32}" font-size="21" font-weight="700" fill="#0f2a3d">${esc(it.title)}</text>
-      ${it.level ? `<text x="${x + colW - 16}" y="${y + 31}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${esc(it.level.toUpperCase())}</text>` : ""}
-      ${whereLines.map((l, k) => `<text x="${x + 24}" y="${y + 56 + k * 20}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
-      ${lines.map((l, k) => `<text x="${x + 24}" y="${y + 62 + whereLines.length * 20 + 18 + k * 22}" font-size="17" fill="#1f2933">${esc(l)}</text>`).join("")}
+      ${it.level ? (fits ? `<text x="${x + colW - 16}" y="${y + 31}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${esc(it.level.toUpperCase())}</text>` : `<text x="${x + 24}" y="${y + 54}" font-size="14" font-weight="700" fill="${c}">${esc(it.level.toUpperCase())}</text>`) : ""}
+      ${whereLines.map((l, k) => `<text x="${x + 24}" y="${y + 56 + off + k * 20}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
+      ${lines.map((l, k) => `<text x="${x + 24}" y="${y + 62 + off + whereLines.length * 20 + 18 + k * 22}" font-size="17" fill="#1f2933">${esc(l)}</text>`).join("")}
     </g>`;
     py[col] += h + 14;
   });
@@ -276,6 +307,7 @@ function draw({ impacts, layers, quiet, missing }, now) {
 <g>${layerSvg}</g>
 <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>
 <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.1"/>
+${tagSvg}
 ${legendKeys.length ? `<g transform="translate(40, ${MAP_TOP + MAP_H - 44})"><rect width="${Math.min(W - 80, lx)}" height="34" rx="6" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${legend}</g>` : ""}
 ${cards}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Sources: NOAA Storm Prediction Center, Weather Prediction Center, National Weather Service. Generated automatically; see official maps for detail.</text>
@@ -294,6 +326,6 @@ if (!spc && !ero && !fire && !wwa) {
 const result = build({ spc, ero, fire, wwa });
 const now = FIXTURES && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
 const svg = draw(result, now);
-writeOutputs(OUT_DIR, "impacts", svg, { generated: now.toISOString(), impacts: result.impacts, quiet: result.quiet, missing: result.missing });
+writeOutputs(OUT_DIR, "impacts", svg, { generated: now.toISOString(), impacts: result.impacts.map(({ tagFeats, ...i }) => i), quiet: result.quiet, missing: result.missing });
 console.log(`Wrote ${OUT_DIR}/impacts.png  (${result.impacts.length} impacts: ${result.impacts.map(i => i.title).join(", ") || "none"})`);
 if (result.missing.length) console.log(`Missing sources: ${result.missing.join(", ")}`);
