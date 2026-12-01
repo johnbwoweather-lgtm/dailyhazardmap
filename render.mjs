@@ -89,10 +89,18 @@ const ABBR = { "01":"AL","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":
 
 
 // ---------------------------------------------------------------- build the impact list
+// Severe storms = reds, winter weather = blue, rain & flooding = green
 const COLORS = {
-  severe: "#e8a800", severeLow: "#5aa95a", tropical: "#d7263d", flood: "#1f8fcf", winter: "#5b7fd6",
+  severe: "#d62828", severeLow: "#e8726c", tropical: "#d7263d", flood: "#2f9e44", winter: "#1f6fd1",
   cold: "#3fb7c9", heat: "#e4572e", wind: "#b8894a", fire: "#d9480f", coastal: "#8e44ad", fog: "#8a96a3",
 };
+// Official SPC convective outlook / WPC excessive rainfall colors: fill and outline
+const CAT_STYLE = [null,
+  { name: "Marginal", fill: "#7fc57f", line: "#3c9a3c" },
+  { name: "Slight", fill: "#f6f67f", line: "#ff9600" },
+  { name: "Enhanced", fill: "#e6c27f", line: "#ff6600" },
+  { name: "Moderate", fill: "#e67f7f", line: "#cd0000" },
+  { name: "High", fill: "#ff7fff", line: "#ff00ff" }];
 const SPC_RANK = { MRGL: 1, SLGT: 2, ENH: 3, MDT: 4, HIGH: 5 };
 const SPC_NAME = { MRGL: "Marginal", SLGT: "Slight", ENH: "Enhanced", MDT: "Moderate", HIGH: "High" };
 const SPC_TEXT = {
@@ -130,8 +138,9 @@ function build(data) {
       const watch = top("severe");
       let text = `${SPC_TEXT[best]} Highest risk: ${listStates(topStates, 8)} (${SPC_NAME[best]}).`;
       if (watch) text += ` ${watch.type} in effect for ${listStates(statesOf(watch.feats), 6)}.`;
-      impacts.push({ key: "severe", title: "Severe storms", level: `${SPC_NAME[best]} risk`, states: statesOf(spc), text, color: SPC_RANK[best] >= 2 ? COLORS.severe : COLORS.severeLow, tagFeats: spc.filter(f => f.properties.label === best) });
-      for (const f of spc) layers.push({ key: "severe", feats: [f], fill: SPC_RANK[f.properties.label] >= 2 ? spcColor(f.properties.label) : COLORS.severeLow, opacity: SPC_RANK[f.properties.label] >= 2 ? 0.8 : 0.4 });
+      const major = SPC_RANK[best] >= 4 ? { src: "SPC", name: SPC_NAME[best], what: "severe storms", states: topStates } : null;
+      impacts.push({ key: "severe", major, title: "Severe storms", level: `${SPC_NAME[best]} risk`, states: statesOf(spc), text, color: SPC_RANK[best] >= 2 ? COLORS.severe : COLORS.severeLow, tagFeats: spc.filter(f => f.properties.label === best) });
+      for (const f of spc) { const st = CAT_STYLE[SPC_RANK[f.properties.label]]; layers.push({ key: "severe", feats: [f], fill: st.fill, stroke: st.line, name: st.name, opacity: 0.85 }); }
     } else quiet.push("severe storms");
   } else missing.push("SPC severe outlook");
 
@@ -145,8 +154,13 @@ function build(data) {
     if (floodAlert) text += `${text ? " " : ""}${plural(floodAlert.type)} in effect.`;
     const fFeats = groupFeats("flood");
     const fTag = best ? ero.filter(f => ERO_RANK(f.properties.outlook) === best) : floodAlert.feats;
-    impacts.push({ key: "flood", title: "Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
-    layers.push({ key: "flood", feats: [...ero, ...fFeats], opacity: 0.45 });
+    const major = best >= 3 ? { src: "WPC", name: ERO_NAME[best], what: "excessive rainfall", states: statesOf(fTag, 0.1) } : null;
+    impacts.push({ key: "flood", major, title: "Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
+    for (const f of ero.slice().sort((a, b) => ERO_RANK(a.properties.outlook) - ERO_RANK(b.properties.outlook))) {
+      const st = CAT_STYLE[[0, 1, 2, 4, 5][ERO_RANK(f.properties.outlook)]];
+      layers.push({ key: "flood", feats: [f], fill: st.fill, stroke: st.line, name: st.name, opacity: 0.85 });
+    }
+    if (fFeats.length) layers.push({ key: "flood", feats: fFeats, outline: true, stroke: "#0b6e2f", name: "Flood watch/warning" });
   } else if (data.ero) quiet.push("flash flooding");
 
   // Alert-only categories
@@ -182,7 +196,8 @@ function build(data) {
 
   return { impacts, layers, quiet, missing };
 }
-function spcColor(l) { return { SLGT: "#f2c230", ENH: "#f08c00", MDT: "#e03131", HIGH: "#c2255c" }[l] || COLORS.severe; }
+// Light red (Slight) to deep red (High), so higher risk reads as darker
+function spcColor(l) { return { SLGT: "#e5484d", ENH: "#c92a2a", MDT: "#a4161a", HIGH: "#6a040f" }[l] || COLORS.severe; }
 
 // ---------------------------------------------------------------- drawing
 const plural = t => /Watch$/.test(t) ? t + "es" : t + "s";
@@ -193,71 +208,108 @@ function wrap(text, max) {
   if (cur.trim()) lines.push(cur.trim()); return lines;
 }
 
-function draw({ impacts, layers, quiet, missing }, now) {
-  const W = 1200, MAP_TOP = 96, MAP_H = 690;
-  const proj = geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
-    .fitExtent([[70, MAP_TOP + 16], [W - 70, MAP_TOP + MAP_H - 60]], nation);
-  const gp = geoPath(proj);
-  const colorOf = k => COLORS[k];
 
-  // Draw broad, low-impact layers first so the most important sit on top
-  const DRAW_ORDER = ["fog", "wind", "cold", "heat", "fire", "winter", "coastal", "flood", "severe", "tropical"];
-  const sorted = layers.slice().sort((a, b) => DRAW_ORDER.indexOf(a.key) - DRAW_ORDER.indexOf(b.key));
-  const layerSvg = sorted.map(L => {
+// Rank hazards so the most significant get a quadrant first
+function rankOf(it) {
+  const l = String(it.level || "");
+  let r = it.major ? 1000 : 0;
+  r += /High|Extreme|Hurricane|Blizzard|Ice Storm/.test(l) ? 300 : /Moderate|Enhanced|Warning|Critical/.test(l) ? 200 : /Slight|Watch|Elevated/.test(l) ? 100 : 50;
+  const order = ["tropical", "severe", "flood", "winter", "fire", "heat", "cold", "wind", "coastal", "fog"];
+  return r + (order.length - order.indexOf(it.key));
+}
+
+function draw({ impacts, layers, quiet, missing }, now) {
+  const W = 1200, MAP_TOP = 96;
+  const colorOf = k => COLORS[k];
+  const shapeSvg = (gp, key) => layers.filter(L => L.key === key).map(L => {
     const c = L.fill || colorOf(L.key);
     const d = L.feats.map(f => gp(f) || "").join(" ");
     if (!d.trim()) return "";
+    if (L.outline) return `<path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="2.2" stroke-dasharray="6 4"/>`;
+    if (L.stroke) return `<path d="${d}" fill="${c}" fill-opacity="${L.opacity}" stroke="${L.stroke}" stroke-width="2"/>`;
     return L.hatch
       ? `<path d="${d}" fill="url(#hatch-${L.key})" stroke="${c}" stroke-width="1" stroke-opacity="0.6"/>`
-      : `<path d="${d}" fill="${c}" fill-opacity="${L.opacity}" stroke="${c}" stroke-width="1.2" stroke-opacity="0.9"/>`;
+      : `<path d="${d}" fill="${c}" fill-opacity="${Math.max(L.opacity, 0.5)}" stroke="${c}" stroke-width="1.2" stroke-opacity="0.9"/>`;
   }).join("\n");
 
-  // Legend chips for whatever is on the map
-  const chips = [];
-  for (const i of impacts) {
-    if (i.key === "severe") {
-      const hasLow = layers.some(L => L.key === "severe" && L.fill === COLORS.severeLow);
-      const hasHigh = layers.some(L => L.key === "severe" && L.fill !== COLORS.severeLow);
-      if (hasHigh) chips.push({ c: i.color, label: `Severe – ${i.level.replace(" risk", "").toLowerCase()}` });
-      if (hasLow) chips.push({ c: COLORS.severeLow, label: "Severe – marginal" });
-    } else chips.push({ c: i.color || COLORS[i.key], label: i.title });
+  // Significant threat banner (SPC or WPC Moderate/High) across the top of the map area
+  let y = MAP_TOP, alertSvg = "";
+  const majors = impacts.filter(i => i.major).map(i => ({ ...i.major, c: (CAT_STYLE.find(c => c && c.name === i.major.name) || {}).fill || COLORS[i.key] }));
+  if (majors.length) {
+    const rowsTxt = majors.map(m => `${m.src} ${m.name.toUpperCase()} RISK of ${m.what}${m.states.length ? ": " + listStates(m.states, 10) : ""}`);
+    const bh = 46 + majors.length * 26;
+    alertSvg = `<g><rect x="20" y="${y}" width="${W - 40}" height="${bh}" rx="8" fill="#fff" stroke="#e00000" stroke-width="4"/>
+      <text x="40" y="${y + 30}" font-size="18" font-weight="700" fill="#c00000">⚠ SIGNIFICANT THREAT TODAY</text>
+      ${rowsTxt.map((t, k) => `<rect x="40" y="${y + 46 + k * 26}" width="14" height="14" rx="2" fill="${majors[k].c}" stroke="#555" stroke-width="1"/><text x="64" y="${y + 58 + k * 26}" font-size="17" font-weight="700" fill="#1f2933">${esc(t)}</text>`).join("")}</g>`;
+    y += bh + 12;
   }
-  const legendKeys = chips;
-  let lx = 14; const legend = chips.map(({ c, label }) => {
-    const w = 30 + label.length * 8.4; const s = `<rect x="${lx}" y="10" width="18" height="14" rx="2" fill="${c}" fill-opacity="0.75"/><text x="${lx + 24}" y="22" font-size="14" fill="#1f2933">${esc(label)}</text>`;
-    lx += w + 14; return s;
-  }).join("");
 
-  // Tags on the map: each hazard's main area, labeled like the week-ahead and outlook maps
-  const TAG = { tropical: "TROPICAL", severe: "SEVERE", flood: "FLOODING", winter: "WINTER", cold: "COLD", heat: "HEAT", wind: "WIND", coastal: "COASTAL", fog: "FOG", fire: "FIRE" };
-  const shortLevel = l => { l = String(l || "").replace(/ risk$/i, ""); const m = /(Warning|Watch|Advisory)$/.exec(l); return m ? m[1] : l; };
-  const tags = []; let tagSvg = "";
-  const TAG_MIN = MAP_TOP + 12, TAG_MAX = MAP_TOP + MAP_H - 84; // stay clear of the legend
-  for (const it of impacts) {
-    // Split into single polygons and use the biggest one, so the tag sits on a real shape
-    const parts = (it.tagFeats || []).flatMap(f => { const g = f.geometry; if (!g) return [];
-      const ps = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
-      return ps.map(c => ({ type: "Feature", geometry: { type: "Polygon", coordinates: c } })); }).filter(f => gp.area(f) > 0);
-    if (!parts.length) continue;
-    const big = parts.reduce((m, f) => gp.area(f) > gp.area(m) ? f : m, parts[0]);
-    let pt = gp.centroid(big); if (!pt || isNaN(pt[0])) continue;
-    const [[bx0, by0], [bx1, by1]] = gp.bounds(big);
-    const small = gp.area(big) < 2500; // tag would hide the area: put it just above, with a pointer
-    const dot = pt.slice();
-    if (small) pt = [pt[0], by0 - 26];
-    const label = `${TAG[it.key] || it.key.toUpperCase()} · ${shortLevel(it.level)}`.toUpperCase();
-    const c = it.color || COLORS[it.key];
-    const w = label.length * 8.6 + 20;
-    let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = Math.max(TAG_MIN, Math.min(TAG_MAX, pt[1] - 13));
-    const hit = yy => tags.some(t => Math.abs(t.cx - (x + w / 2)) < (t.w + w) / 2 + 4 && Math.abs(t.y - yy) < 30);
-    let tries = 0; while (hit(y) && tries++ < 12) { y += 30; if (y > TAG_MAX) y = TAG_MIN; }
-    tags.push({ cx: x + w / 2, y, w });
-    if (small) tagSvg += `<line x1="${dot[0]}" y1="${dot[1]}" x2="${Math.max(x + 13, Math.min(x + w - 13, dot[0]))}" y2="${y + 13}" stroke="${c}" stroke-width="2"/><circle cx="${dot[0]}" cy="${dot[1]}" r="4" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;
-    tagSvg += `<g><rect x="${x}" y="${y}" width="${w}" height="26" rx="13" fill="${c}" stroke="#fff" stroke-width="2"/><text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${esc(label)}</text></g>`;
+  // Quadrants: one map per hazard, most significant first (up to 4)
+  const shown = impacts.slice().sort((a, b) => rankOf(b) - rankOf(a)).slice(0, 4);
+  const rest = impacts.filter(i => !shown.includes(i));
+  const rows = shown.length <= 2 ? [shown] : [shown.slice(0, 2), shown.slice(2)];
+  const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
+  let panels = "";
+  if (!shown.length) {
+    const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5]).fitExtent([[60, y + 20], [W - 60, y + PH - 20]], nation));
+    panels += `<rect x="20" y="${y}" width="${W - 40}" height="${PH}" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`;
+    y += PH + GAP;
   }
+  for (const row of rows) {
+    if (!row.length) continue;
+    const pw = (W - 40 - GAP * (row.length - 1)) / row.length;
+    row.forEach((it, k) => {
+      const x = 20 + k * (pw + GAP), c = it.color || COLORS[it.key];
+      // Zoom to the hazard: its bounding box plus a margin, never smaller than ~14° x 8°, never wider than the lower 48
+      const feats = layers.filter(L => L.key === it.key).flatMap(L => L.feats);
+      let [[lo0, la0], [lo1, la1]] = geoBounds({ type: "FeatureCollection", features: feats });
+      lo0 -= 1.5; lo1 += 1.5; la0 -= 1.2; la1 += 1.2;
+      const grow = (a0, a1, min) => { const m = (a0 + a1) / 2, h = Math.max(a1 - a0, min) / 2; return [m - h, m + h]; };
+      [lo0, lo1] = grow(lo0, lo1, 14); [la0, la1] = grow(la0, la1, 8);
+      lo0 = Math.max(lo0, -125.5); lo1 = Math.min(lo1, -66.5); la0 = Math.max(la0, 24); la1 = Math.min(la1, 49.6);
+      const box = []; for (let i = 0; i <= 8; i++) { const t = i / 8; box.push([lo0 + (lo1 - lo0) * t, la0], [lo0 + (lo1 - lo0) * t, la1], [lo0, la0 + (la1 - la0) * t], [lo1, la0 + (la1 - la0) * t]); }
+      const mx0 = x + 10, my0 = y + HEAD + 6, mx1 = x + pw - 10, my1 = y + PH - 8;
+      const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
+        .fitExtent([[mx0, my0], [mx1, my1]], { type: "MultiPoint", coordinates: box }));
+      const clipId = `clip-${it.key}`;
+      const where = it.states.length ? listStates(it.states, row.length === 1 ? 16 : 9) : "";
+      const lvl = String(it.level || "").toUpperCase();
+      // Key for panels with risk categories (SPC / WPC) or alert outlines
+      let key = ""; const seen = new Set(); let kx = x + 14;
+      for (const L of layers.filter(L => L.key === it.key && L.name)) {
+        if (seen.has(L.name)) continue; seen.add(L.name);
+        const sw = L.outline ? `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" fill="none" stroke="${L.stroke}" stroke-width="2" stroke-dasharray="4 2"/>` : `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${L.fill}" stroke="${L.stroke}" stroke-width="1.5"/>`;
+        key += sw + `<text x="${kx + 19}" y="${y + PH - 19}" font-size="12" fill="#1f2933">${esc(L.name)}</text>`;
+        kx += 30 + L.name.length * 7.3;
+      }
+      if (key) key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
+      panels += `<g>
+        <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
+        <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
+        <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
+        <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(it.title)}</text>
+        <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(lvl)}</text>
+        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(where)}</text>
+        <clipPath id="${clipId}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
+        <g clip-path="url(#${clipId})">
+        <path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+        ${shapeSvg(gp, it.key)}
+        <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
+        <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>
+        </g>
+        ${key}
+      </g>`;
+    });
+    y += PH + GAP;
+  }
+  if (rest.length) {
+    panels += `<text x="30" y="${y + 6}" font-size="15" fill="#5f6b78">Also today (not mapped): ${esc(rest.map(r => r.title).join(" · "))}. Details below.</text>`;
+    y += 22;
+  }
+  const MAP_END = y;
 
   // Cards
-  const PANEL_TOP = MAP_TOP + MAP_H + 14, colW = (W - 60 - 24) / 2;
+  const PANEL_TOP = MAP_END + 4, colW = (W - 60 - 24) / 2;
   const py = [PANEL_TOP, PANEL_TOP]; let cards = "";
   const list = impacts.length ? impacts : [{ key: "none", title: "No significant weather impacts", level: "", states: [], text: "No major hazards are highlighted by NOAA outlooks or NWS alerts for the lower 48 today.", color: "#5aa95a" }];
   list.forEach(it => {
@@ -296,19 +348,14 @@ function draw({ impacts, layers, quiet, missing }, now) {
     <rect width="10" height="10" fill="${COLORS[k]}" fill-opacity="0.22"/><line x1="0" y1="0" x2="0" y2="10" stroke="${COLORS[k]}" stroke-width="3" stroke-opacity="0.7"/></pattern>`).join("");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="DejaVu Sans">
-<defs>${hatches}<clipPath id="land"><path d="${gp(nation)}"/></clipPath></defs>
+<defs>${hatches}</defs>
 <rect width="${W}" height="${H}" fill="#f4f6f8"/>
 <rect width="${W}" height="${MAP_TOP - 10}" fill="#0f2a3d"/>
 <text x="30" y="46" font-size="32" font-weight="700" fill="#fff">Today's Weather Impacts</text>
 <text x="30" y="74" font-size="18" fill="#b9def2">${esc(date)}</text>
 <text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">NOAA outlooks &amp; NWS alerts as of ${esc(time)} CT</text>
-<rect x="20" y="${MAP_TOP}" width="${W - 40}" height="${MAP_H}" rx="10" fill="#dbe9f5"/>
-<path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
-<g>${layerSvg}</g>
-<path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>
-<path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.1"/>
-${tagSvg}
-${legendKeys.length ? `<g transform="translate(40, ${MAP_TOP + MAP_H - 44})"><rect width="${Math.min(W - 80, lx)}" height="34" rx="6" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${legend}</g>` : ""}
+${alertSvg}
+${panels}
 ${cards}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Sources: NOAA Storm Prediction Center, Weather Prediction Center, National Weather Service. Generated automatically; see official maps for detail.</text>
 ${missing.length ? `<text x="30" y="${footY + 38}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
