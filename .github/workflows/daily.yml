@@ -2,11 +2,20 @@ name: Build daily impacts maps
 
 on:
   schedule:
-    # Times are UTC. 10:30 UTC = 4:30 AM CST (winter) / 5:30 AM CDT (summer), ahead of the 6 AM email.
-    - cron: "30 10 * * *"
-    # Refreshes after SPC's later updates, so people who open the email later see newer data.
-    - cron: "15 14 * * *"
-    - cron: "45 17 * * *"
+    # GitHub schedules are in UTC and ignore daylight saving, so each run time has two lines:
+    # one for winter (CST = UTC-6) and one for summer (CDT = UTC-5).
+    # The "gate" job below skips whichever line doesn't match the season,
+    # so the maps build exactly 4 times a day: 5:30 AM, 11:45 AM, 3:30 PM, 8:30 PM Central.
+    # Winter (CST)
+    - cron: "30 11 * * *"   # 5:30 AM
+    - cron: "45 17 * * *"   # 11:45 AM
+    - cron: "30 21 * * *"   # 3:30 PM
+    - cron: "30 2 * * *"    # 8:30 PM
+    # Summer (CDT)
+    - cron: "30 10 * * *"   # 5:30 AM
+    - cron: "45 16 * * *"   # 11:45 AM
+    - cron: "30 20 * * *"   # 3:30 PM
+    - cron: "30 1 * * *"    # 8:30 PM
     # Keep-alive: GitHub pauses schedules after 60 days without repository activity.
     - cron: "0 12 1 * *"
   workflow_dispatch: # adds a "Run workflow" button on the Actions tab
@@ -21,7 +30,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        name: Run only the schedule line that matches the season
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          ZONE=$(TZ=America/Chicago date +%Z)
+          case "${{ github.event.schedule }}" in
+            "30 11 * * *"|"45 17 * * *"|"30 21 * * *"|"30 2 * * *") WANT=CST ;;
+            "30 10 * * *"|"45 16 * * *"|"30 20 * * *"|"30 1 * * *") WANT=CDT ;;
+            *) WANT=none ;;
+          esac
+          echo "Chicago is on $ZONE; this schedule line is for $WANT"
+          if [ "$ZONE" = "$WANT" ]; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
+
   build:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
