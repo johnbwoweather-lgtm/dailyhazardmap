@@ -22,6 +22,13 @@
   .lo { font-size:14px; color:#6b7280; margin-bottom:12px; }
   .desc { font-size:13px; color:#4b5563; line-height:1.8; }
   .foot { font-size:12px; color:#6b7280; margin-top:18px; }
+  .detail { border:1px solid #e2e5e9; border-radius:8px; background:#ffffff; padding:16px 20px; margin-top:20px; }
+  .detail-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #e2e5e9; padding-bottom:10px; margin-bottom:12px; }
+  .detail-title { font-size:18px; font-weight:bold; color:#111; }
+  .detail-upd { font-size:11px; color:#6b7280; margin-top:6px; }
+  .detail-link { font-size:12px; font-weight:bold; color:#0277bd; text-decoration:none; margin-top:14px; }
+  .detail p { font-size:16px; line-height:1.75; color:#1f2933; margin:0 0 12px; }
+  .detail p b { color:#0b6e99; }
 </style>
 </head>
 <body>
@@ -35,6 +42,13 @@
   <div id="status"></div>
   <div id="place"></div>
   <div class="grid" id="grid"></div>
+  <div class="detail" id="detail" style="display:none">
+    <div class="detail-head">
+      <div><div class="detail-title">Detailed Forecast</div><div class="detail-upd" id="detailUpd"></div></div>
+      <a class="detail-link" id="detailLink" href="#" target="_blank" rel="noopener">NWS Text Forecast</a>
+    </div>
+    <div id="detailBody"></div>
+  </div>
   <div class="foot">Forecast data: National Weather Service (U.S. locations only).</div>
 </div>
 
@@ -92,6 +106,15 @@ function buildDays(periods) {
   return days.slice(0, 7);
 }
 
+const escHTML = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderDetail(periods, updated, lat, lon) {
+  $("detailBody").innerHTML = periods.map(p => `<p><b>${escHTML(p.name)}:</b> ${escHTML(p.detailedForecast || p.shortForecast)}</p>`).join("");
+  $("detailUpd").textContent = "Updated " + updated.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  $("detailLink").href = `https://forecast.weather.gov/MapClick.php?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&unit=0&lg=english&FcstType=text&TextType=1`;
+  $("detail").style.display = "";
+}
+
 function render(days) {
   $("grid").innerHTML = days.map(d => `
     <div class="card">
@@ -106,13 +129,16 @@ function render(days) {
 async function showForecast(lat, lon, label) {
   setStatus("Loading forecast…");
   $("grid").innerHTML = "";
+  $("detail").style.display = "none";
   try {
     const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
     const rel = pt.properties.relativeLocation && pt.properties.relativeLocation.properties;
     $("place").textContent = label || (rel ? rel.city + ", " + rel.state : "Your location");
     const fc = await getJSON(pt.properties.forecast);
+    const updated = new Date(fc.properties.updateTime || fc.properties.generatedAt);
     render(buildDays(fc.properties.periods));
-    setStatus("Updated " + new Date(fc.properties.updateTime || fc.properties.generatedAt).toLocaleString());
+    renderDetail(fc.properties.periods, updated, lat, lon);
+    setStatus("Updated " + updated.toLocaleString());
   } catch (e) {
     $("place").textContent = "";
     setStatus("Couldn't get a forecast for that location. The National Weather Service covers U.S. locations only. Please try again in a moment.");
@@ -127,7 +153,7 @@ async function search(q) {
     history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim()));
     await showForecast(g.lat, g.lon, g.label);
   } catch (e) {
-    $("place").textContent = ""; $("grid").innerHTML = "";
+    $("place").textContent = ""; $("grid").innerHTML = ""; $("detail").style.display = "none";
     setStatus("Location not found. Try a 5-digit ZIP code or \"City, ST\".");
   }
 }
