@@ -6,7 +6,7 @@
 <title>Local 7-Day Forecast</title>
 <style>
   body { margin:0; background:#ffffff; font-family:Arial,Helvetica,sans-serif; color:#1f2933; }
-  .wrap { max-width:1000px; margin:0 auto; padding:20px 16px 32px; }
+  .wrap { max-width:1150px; margin:0 auto; padding:20px 16px 32px; }
   h1 { font-size:22px; color:#0f2a3d; margin:0 0 12px; }
   form { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
   input[type=text] { flex:1 1 240px; padding:10px 12px; font-size:16px; border:1px solid #cfd5dc; border-radius:6px; }
@@ -14,13 +14,15 @@
   button.secondary { background:#eef3f8; color:#0277bd; border:1px solid #cfd5dc; }
   #status { font-size:14px; color:#6b7280; min-height:20px; margin:6px 0 14px; }
   #place { font-size:18px; font-weight:bold; color:#0f2a3d; margin:4px 0 12px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; }
-  .card { border:1px solid #e2e5e9; border-radius:8px; background:#f7f9fb; padding:16px 10px; text-align:center; }
-  .day { font-weight:bold; font-size:15px; color:#111; margin-bottom:10px; }
-  .card img { width:58px; height:58px; border-radius:6px; }
+  .grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
+  @media (max-width:760px) { .grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  @media (max-width:440px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .card { border:1px solid #e2e5e9; border-radius:8px; background:#f7f9fb; padding:12px 6px; text-align:center; }
+  .day { font-weight:bold; font-size:14px; color:#111; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card img { width:52px; height:52px; border-radius:6px; }
   .hi { font-size:20px; font-weight:bold; color:#0277bd; margin:10px 0 6px; }
   .lo { font-size:14px; color:#6b7280; margin-bottom:12px; }
-  .desc { font-size:13px; color:#4b5563; line-height:1.8; }
+  .desc { font-size:12px; color:#4b5563; line-height:1.6; }
   .foot { font-size:12px; color:#6b7280; margin-top:18px; }
   .detail { border:1px solid #e2e5e9; border-radius:8px; background:#ffffff; padding:16px 20px; margin-top:20px; }
   .detail-head { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:1px solid #e2e5e9; padding-bottom:10px; margin-bottom:12px; }
