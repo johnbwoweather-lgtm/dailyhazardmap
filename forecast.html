@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local 7-Day Forecast</title>
+<style>
+  body { margin:0; background:#ffffff; font-family:Arial,Helvetica,sans-serif; color:#1f2933; }
+  .wrap { max-width:1000px; margin:0 auto; padding:20px 16px 32px; }
+  h1 { font-size:22px; color:#0f2a3d; margin:0 0 12px; }
+  form { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  input[type=text] { flex:1 1 240px; padding:10px 12px; font-size:16px; border:1px solid #cfd5dc; border-radius:6px; }
+  button { padding:10px 16px; font-size:15px; font-weight:bold; border:0; border-radius:6px; cursor:pointer; background:#0277bd; color:#fff; }
+  button.secondary { background:#eef3f8; color:#0277bd; border:1px solid #cfd5dc; }
+  #status { font-size:14px; color:#6b7280; min-height:20px; margin:6px 0 14px; }
+  #place { font-size:18px; font-weight:bold; color:#0f2a3d; margin:4px 0 12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; }
+  .card { border:1px solid #e2e5e9; border-radius:8px; background:#f7f9fb; padding:16px 10px; text-align:center; }
+  .day { font-weight:bold; font-size:15px; color:#111; margin-bottom:10px; }
+  .card img { width:58px; height:58px; border-radius:6px; }
+  .hi { font-size:20px; font-weight:bold; color:#0277bd; margin:10px 0 6px; }
+  .lo { font-size:14px; color:#6b7280; margin-bottom:12px; }
+  .desc { font-size:13px; color:#4b5563; line-height:1.8; }
+  .foot { font-size:12px; color:#6b7280; margin-top:18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Your Local Forecast</h1>
+  <form id="f">
+    <input type="text" id="q" name="q" placeholder="Enter a ZIP code or city, e.g. 60601 or Dallas, TX" autocomplete="postal-code">
+    <button type="submit">Get Forecast</button>
+    <button type="button" class="secondary" id="geo">Use My Location</button>
+  </form>
+  <div id="status"></div>
+  <div id="place"></div>
+  <div class="grid" id="grid"></div>
+  <div class="foot">Forecast data: National Weather Service (U.S. locations only).</div>
+</div>
+
+<script>
+const STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",PR:"Puerto Rico"};
+
+const $ = id => document.getElementById(id);
+const setStatus = t => $("status").textContent = t;
+
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { "Accept": "application/geo+json, application/json" } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+// Turn a ZIP or "City, ST" into coordinates
+async function geocode(q) {
+  q = q.trim();
+  const zip = q.match(/^\d{5}/);
+  if (zip) {
+    const d = await getJSON("https://api.zippopotam.us/us/" + zip[0]);
+    const p = d.places[0];
+    return { lat: +p.latitude, lon: +p.longitude, label: p["place name"] + ", " + p["state abbreviation"] + " " + zip[0] };
+  }
+  const [cityPart, statePart] = q.split(",").map(s => s && s.trim());
+  const d = await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&format=json&countryCode=US&name=" + encodeURIComponent(cityPart));
+  let results = d.results || [];
+  if (statePart) {
+    const s = statePart.toUpperCase();
+    const full = (STATES[s] || statePart).toLowerCase();
+    results = results.filter(r => (r.admin1 || "").toLowerCase() === full);
+  }
+  if (!results.length) throw new Error("not found");
+  const r = results[0];
+  const abbr = Object.keys(STATES).find(k => STATES[k] === r.admin1) || r.admin1 || "";
+  return { lat: r.latitude, lon: r.longitude, label: r.name + (abbr ? ", " + abbr : "") };
+}
+
+// Pair NWS day/night periods into daily cards
+function buildDays(periods) {
+  const days = [];
+  for (let i = 0; i < periods.length; i++) {
+    const p = periods[i];
+    const pop = x => (x && x.probabilityOfPrecipitation && x.probabilityOfPrecipitation.value) || 0;
+    if (p.isDaytime) {
+      const n = periods[i + 1] && !periods[i + 1].isDaytime ? periods[i + 1] : null;
+      days.push({ name: p.name, icon: p.icon, hi: p.temperature, lo: n ? n.temperature : null,
+                  unit: p.temperatureUnit, desc: p.shortForecast, pop: Math.max(pop(p), pop(n)) });
+      if (n) i++;
+    } else {
+      days.push({ name: p.name, icon: p.icon, hi: null, lo: p.temperature,
+                  unit: p.temperatureUnit, desc: p.shortForecast, pop: pop(p) });
+    }
+  }
+  return days.slice(0, 7);
+}
+
+function render(days) {
+  $("grid").innerHTML = days.map(d => `
+    <div class="card">
+      <div class="day">${d.name}</div>
+      <img src="${d.icon.replace("size=small", "size=medium")}" alt="${d.desc}">
+      <div class="hi">${d.hi !== null ? d.hi + "°" + d.unit : "&nbsp;"}</div>
+      <div class="lo">${d.lo !== null ? "Low " + d.lo + "°" + d.unit : "&nbsp;"}</div>
+      <div class="desc">${d.desc} · ${d.pop}% precip</div>
+    </div>`).join("");
+}
+
+async function showForecast(lat, lon, label) {
+  setStatus("Loading forecast…");
+  $("grid").innerHTML = "";
+  try {
+    const pt = await getJSON(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`);
+    const rel = pt.properties.relativeLocation && pt.properties.relativeLocation.properties;
+    $("place").textContent = label || (rel ? rel.city + ", " + rel.state : "Your location");
+    const fc = await getJSON(pt.properties.forecast);
+    render(buildDays(fc.properties.periods));
+    setStatus("Updated " + new Date(fc.properties.updateTime || fc.properties.generatedAt).toLocaleString());
+  } catch (e) {
+    $("place").textContent = "";
+    setStatus("Couldn't get a forecast for that location. The National Weather Service covers U.S. locations only. Please try again in a moment.");
+  }
+}
+
+async function search(q) {
+  if (!q.trim()) return;
+  setStatus("Finding location…");
+  try {
+    const g = await geocode(q);
+    history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim()));
+    await showForecast(g.lat, g.lon, g.label);
+  } catch (e) {
+    $("place").textContent = ""; $("grid").innerHTML = "";
+    setStatus("Location not found. Try a 5-digit ZIP code or \"City, ST\".");
+  }
+}
+
+$("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
+
+$("geo").addEventListener("click", () => {
+  if (!navigator.geolocation) return setStatus("Your browser doesn't support location.");
+  setStatus("Getting your location…");
+  navigator.geolocation.getCurrentPosition(
+    pos => showForecast(pos.coords.latitude, pos.coords.longitude, null),
+    () => setStatus("Location permission was denied. Enter a ZIP code or city instead."),
+    { timeout: 10000 }
+  );
+});
+
+// Supports links like forecast.html?q=60601 (from the email form or a ZIP merge tag)
+const startQ = new URLSearchParams(location.search).get("q");
+if (startQ) { $("q").value = startQ; search(startQ); }
+</script>
+</body>
+</html>
