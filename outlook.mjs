@@ -69,8 +69,9 @@ function parseKML(text) {
 }
 
 // ---------------------------------------------------------------- hazard vocabulary
+// color = map/bar fill; ink = darker shade for text on white (optional); darkLabel = dark text on filled cells (for light colors)
 const HZ = {
-  severe: { title: "Severe storms", tag: "SEVERE", color: "#d62828" },
+  severe: { title: "Severe storms", tag: "SEVERE", color: "#eab308", ink: "#a16207", darkLabel: true },
   flood: { title: "Heavy rain & flooding", tag: "RAIN", color: "#2f9e44" },
   winter: { title: "Snow & ice", tag: "SNOW/ICE", color: "#1f6fd1" },
   cold: { title: "Hazardous cold", tag: "COLD", color: "#3fb7c9" },
@@ -223,7 +224,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
         <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
         <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
         <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
-        <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(r.when.toUpperCase())}</text>
+        <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${HZ[r.hz].ink || c}">${esc(r.when.toUpperCase())}</text>
         <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(where)}</text>
         <clipPath id="clip-${r.hz}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
         <g clip-path="url(#clip-${r.hz})">
@@ -258,7 +259,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
       const x = 30 + LBL + i * colW + 4;
       if (!cell) { grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="#f1f3f5"/>`; return; }
       const o = Math.min(1, 0.4 + 0.2 * cell.level);
-      grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="${c}" fill-opacity="${o}"/><text x="${x + (colW - 8) / 2}" y="${y + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${o > 0.6 ? "#fff" : "#0f2a3d"}">${esc(cell.label)}</text>`;
+      grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="${c}" fill-opacity="${o}"/><text x="${x + (colW - 8) / 2}" y="${y + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${o > 0.6 && !HZ[r.hz].darkLabel ? "#fff" : "#0f2a3d"}">${esc(cell.label)}</text>`;
     });
   });
   if (!rows.length) grid += `<text x="30" y="${GT + 72}" font-size="17" fill="#1f2933">No hazards are highlighted for this period.</text>`;
@@ -274,7 +275,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
     const h = 60 + off + where.length * 20 + 10 + body.length * 22 + 6;
     cards += `<g><rect x="${x}" y="${cy}" width="${cW}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/><rect x="${x}" y="${cy}" width="7" height="${h}" rx="3" fill="${c}"/>
       <text x="${x + 24}" y="${cy + 31}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
-      ${fits ? `<text x="${x + cW - 16}" y="${cy + 30}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${esc(r.when.toUpperCase())}</text>` : `<text x="${x + 24}" y="${cy + 54}" font-size="14" font-weight="700" fill="${c}">${esc(r.when.toUpperCase())}</text>`}
+      ${fits ? `<text x="${x + cW - 16}" y="${cy + 30}" text-anchor="end" font-size="14" font-weight="700" fill="${HZ[r.hz].ink || c}">${esc(r.when.toUpperCase())}</text>` : `<text x="${x + 24}" y="${cy + 54}" font-size="14" font-weight="700" fill="${HZ[r.hz].ink || c}">${esc(r.when.toUpperCase())}</text>`}
       ${where.map((l, k) => `<text x="${x + 24}" y="${cy + 55 + off + k * 20}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
       ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + off + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
     py[col] += h + 14;
