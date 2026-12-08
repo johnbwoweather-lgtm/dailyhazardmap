@@ -7,9 +7,9 @@ Safety rules:
 - A download only replaces the saved copy if it is a real, non-trivial image
   (correct PNG/GIF signature and above a minimum size). NOAA sometimes answers
   with an HTML error page and status 200; that is rejected.
-- If a download fails, yesterday's good copy is kept, so the email never shows
-  a blank box. It's listed in mirror/status.json and the run is marked failed
-  so GitHub emails you.
+- If a download fails, the copy already on the website is kept, so the email
+  never shows a blank box. It's listed in mirror/status.json and the run is
+  flagged so GitHub emails you.
 """
 import json
 import sys
@@ -21,7 +21,10 @@ from pathlib import Path
 USER_AGENT = "BWO Daily Weather Briefing (john.bwoweather@gmail.com)"
 MIN_BYTES = 3000
 RETRIES = 3
-OUT = Path(__file__).resolve().parent.parent / "mirror"
+# Output folder: first argument (the workflow passes docs/mirror).
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("docs/mirror")
+# Where the currently published copies live, used as the fallback.
+LIVE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/mirror/"
 
 IMAGES = [
     "https://ag-wx.com/NWS/all_haz.png",
@@ -66,7 +69,7 @@ def fetch(url: str) -> bytes:
 
 
 def main() -> int:
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     status = {"run_utc": datetime.now(timezone.utc).isoformat(), "images": {}}
     failed = []
 
@@ -88,11 +91,22 @@ def main() -> int:
                 err = str(e)
             time.sleep(10 * attempt)
 
+        fallback = False
+        if not ok:
+            # Fall back to the copy that is already on the website.
+            try:
+                data = fetch(LIVE + name)
+                if looks_like_image(data, name):
+                    dest.write_bytes(data)
+                    fallback = True
+            except Exception:
+                pass
+
         if ok:
             status["images"][name] = {"ok": True, "source": url}
             print(f"OK    {name}")
         else:
-            kept = dest.exists()
+            kept = fallback
             status["images"][name] = {
                 "ok": False, "source": url, "error": err,
                 "kept_previous_copy": kept,
