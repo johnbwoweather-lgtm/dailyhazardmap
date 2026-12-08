@@ -55,6 +55,8 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      mirror: ${{ steps.mirror.outcome }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,6 +81,12 @@ jobs:
         run: node week.mjs || echo "::warning::Week-ahead map could not be built; keeping the previous one"
       - name: Draw the Days 3-7 and Days 8-14 outlooks
         run: node outlook.mjs || echo "::warning::Extended outlooks could not be built; keeping the previous ones"
+      - name: Copy the NOAA maps used in the email
+        # Saves every NOAA/NWS map into docs/mirror so the email loads them from this site.
+        # If a map can't be downloaded, the copy already online is kept.
+        id: mirror
+        continue-on-error: true
+        run: python3 scripts/mirror_images.py docs/mirror
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
@@ -92,6 +100,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  report:
+    # Runs after the site is published. Marks the run failed (so GitHub emails you)
+    # if any NOAA map could not be refreshed. The email still has yesterday's copy.
+    needs: [build, deploy]
+    if: needs.build.outputs.mirror == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Some NOAA maps could not be refreshed; the previous copies were kept. Open the build job's 'Copy the NOAA maps' step to see which."
+          exit 1
 
   keepalive:
     if: github.event.schedule == '0 12 1 * *'
