@@ -1,1 +1,54 @@
+name: Send daily email
+
+on:
+  schedule:
+    # Sends at 6:15 AM Central, after the 5:30 AM map build.
+    # GitHub runs on UTC and ignores daylight saving, so there are two lines;
+    # the gate job skips whichever one doesn't match the season.
+    - cron: "15 12 * * *"   # winter (CST)
+    - cron: "15 11 * * *"   # summer (CDT)
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Send only a TEST to this address (leave blank to send to everyone)"
+        required: false
+        default: ""
+
+concurrency:
+  group: send-email
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          ZONE=$(TZ=America/Chicago date +%Z)
+          case "${{ github.event.schedule }}" in
+            "15 12 * * *") WANT=CST ;;
+            "15 11 * * *") WANT=CDT ;;
+            *) WANT=none ;;
+          esac
+          if [ "$ZONE" = "$WANT" ]; then echo "run=true"; else echo "run=false"; fi >> "$GITHUB_OUTPUT"
+
+  send:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send through Mailchimp
+        env:
+          MAILCHIMP_API_KEY: ${{ secrets.MAILCHIMP_API_KEY }}
+          MAILCHIMP_LIST_ID: ${{ secrets.MAILCHIMP_LIST_ID }}
+          MAILCHIMP_FROM_NAME: ${{ vars.MAILCHIMP_FROM_NAME }}
+          MAILCHIMP_REPLY_TO: ${{ vars.MAILCHIMP_REPLY_TO }}
+          EMAIL_SUBJECT: ${{ vars.EMAIL_SUBJECT }}
+          TEST_EMAIL: ${{ github.event.inputs.test_email }}
+        run: python3 scripts/send_email.py
 
