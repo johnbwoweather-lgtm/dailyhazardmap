@@ -36,7 +36,7 @@ IMAGES = [
     "https://www.spc.noaa.gov/partners/outlooks/national/swody1.png",
     "https://www.spc.noaa.gov/partners/outlooks/national/swody2.png",
     "https://www.spc.noaa.gov/partners/outlooks/national/swody3.png",
-    "https://www.spc.noaa.gov/products/exper/day4-8/day48prob.gif",
+   "https://www.spc.noaa.gov/products/outlook/day48prob.gif" ,
     "https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif",
     "https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif",
     "https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif",
