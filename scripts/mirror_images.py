@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""
+Copy every NOAA/NWS map used in the daily briefing into this repo's
+mirror/ folder, so the email loads them from GitHub Pages instead of NOAA.
+
+Safety rules:
+- A download only replaces the saved copy if it is a real, non-trivial image
+  (correct PNG/GIF signature and above a minimum size). NOAA sometimes answers
+  with an HTML error page and status 200; that is rejected.
+- If a download fails, yesterday's good copy is kept, so the email never shows
+  a blank box. It's listed in mirror/status.json and the run is marked failed
+  so GitHub emails you.
+"""
+import json
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+USER_AGENT = "BWO Daily Weather Briefing (john.bwoweather@gmail.com)"
+MIN_BYTES = 3000
+RETRIES = 3
+OUT = Path(__file__).resolve().parent.parent / "mirror"
+
+IMAGES = [
+    "https://ag-wx.com/NWS/all_haz.png",
+    "https://www.wpc.ncep.noaa.gov/NationalForecastChart/staticmaps/noaad1.png",
+    "https://www.wpc.ncep.noaa.gov/NationalForecastChart/staticmaps/noaad2.png",
+    "https://www.wpc.ncep.noaa.gov/NationalForecastChart/staticmaps/noaad3.png",
+    "https://www.wpc.ncep.noaa.gov/qpf/d13_fill.gif",
+    "https://www.wpc.ncep.noaa.gov/qpf/p168i.gif",
+    "https://www.spc.noaa.gov/partners/outlooks/national/swody1.png",
+    "https://www.spc.noaa.gov/partners/outlooks/national/swody2.png",
+    "https://www.spc.noaa.gov/partners/outlooks/national/swody3.png",
+    "https://www.spc.noaa.gov/products/exper/day4-8/day48prob.gif",
+    "https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif",
+    "https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif",
+    "https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif",
+    "https://www.weather.gov/images/owp/FHO/National/National_FHO.png",
+    "https://www.weather.gov/images/erh/gis/CONUS_Snow.png",
+    "https://www.weather.gov/images/erh/gis/CONUS_Ice.png",
+    "https://www.cpc.ncep.noaa.gov/products/predictions/610day/610temp.new.gif",
+    "https://www.cpc.ncep.noaa.gov/products/predictions/610day/610prcp.new.gif",
+    "https://www.cpc.ncep.noaa.gov/products/predictions/814day/814temp.new.gif",
+    "https://www.cpc.ncep.noaa.gov/products/predictions/814day/814prcp.new.gif",
+    "https://www.spc.noaa.gov/products/fire_wx/day1otlk_fire.gif",
+    "https://www.spc.noaa.gov/products/fire_wx/day2otlk_fire.gif",
+]
+
+
+def looks_like_image(data: bytes, name: str) -> bool:
+    if len(data) < MIN_BYTES:
+        return False
+    if name.endswith(".png"):
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if name.endswith(".gif"):
+        return data[:6] in (b"GIF87a", b"GIF89a")
+    return False
+
+
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def main() -> int:
+    OUT.mkdir(exist_ok=True)
+    status = {"run_utc": datetime.now(timezone.utc).isoformat(), "images": {}}
+    failed = []
+
+    for url in IMAGES:
+        name = url.rsplit("/", 1)[1]
+        dest = OUT / name
+        ok, err = False, ""
+        for attempt in range(1, RETRIES + 1):
+            try:
+                data = fetch(url)
+                if looks_like_image(data, name):
+                    tmp = dest.with_suffix(dest.suffix + ".tmp")
+                    tmp.write_bytes(data)
+                    tmp.replace(dest)
+                    ok = True
+                    break
+                err = f"not a valid image ({len(data)} bytes)"
+            except Exception as e:  # network error, 404, timeout...
+                err = str(e)
+            time.sleep(10 * attempt)
+
+        if ok:
+            status["images"][name] = {"ok": True, "source": url}
+            print(f"OK    {name}")
+        else:
+            kept = dest.exists()
+            status["images"][name] = {
+                "ok": False, "source": url, "error": err,
+                "kept_previous_copy": kept,
+            }
+            failed.append(name)
+            print(f"FAIL  {name}: {err} (kept previous copy: {kept})")
+
+    (OUT / "status.json").write_text(json.dumps(status, indent=2))
+
+    if failed:
+        print(f"\n{len(failed)} image(s) could not be refreshed: {', '.join(failed)}")
+        return 1
+    print("\nAll images refreshed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
