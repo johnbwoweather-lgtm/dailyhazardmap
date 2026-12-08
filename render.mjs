@@ -31,7 +31,7 @@ const ALERT_GROUPS = {
   severe: ["Tornado Watch", "Severe Thunderstorm Watch"],
   flood: ["Flash Flood Warning", "Flood Warning", "Flood Watch"],
   winter: ["Blizzard Warning", "Ice Storm Warning", "Winter Storm Warning", "Lake Effect Snow Warning", "Winter Storm Watch", "Winter Weather Advisory"],
-  cold: ["Extreme Cold Warning", "Extreme Cold Watch", "Hard Freeze Warning", "Freeze Warning", "Cold Weather Advisory"],
+  cold: ["Extreme Cold Warning", "Extreme Cold Watch", "Cold Weather Advisory"],
   heat: ["Extreme Heat Warning", "Excessive Heat Warning", "Extreme Heat Watch", "Heat Advisory"],
   wind: ["Extreme Wind Warning", "High Wind Warning", "High Wind Watch", "Wind Advisory"],
   fire: ["Red Flag Warning", "Fire Weather Watch"],
@@ -166,7 +166,7 @@ function build(data) {
   // Alert-only categories
   const simple = [
     ["winter", "Winter weather", t => /Blizzard|Ice Storm|Warning/.test(t) ? "Snow and ice will make travel hazardous." : /Watch/.test(t) ? "A significant winter storm is possible." : "Slick roads possible. Allow extra travel time."],
-    ["cold", "Dangerous cold", t => /Extreme/.test(t) ? "Dangerously cold wind chills. Limit time outdoors." : /Freeze/.test(t) ? "Freezing temperatures. Protect plants, pets and pipes." : "Cold wind chills. Dress in layers."],
+    ["cold", t => /Extreme/.test(t) ? "Dangerous cold" : "Cold wind chills", t => /Extreme/.test(t) ? "Dangerously cold wind chills. Limit time outdoors." : "Cold wind chills. Dress in layers."],
     ["heat", "Dangerous heat", t => /Extreme|Excessive/.test(t) ? "Dangerous heat. Limit outdoor activity and stay hydrated." : "Hot conditions. Take breaks and drink water."],
     ["wind", "Strong winds", t => /High|Extreme/.test(t) ? "Damaging winds possible. Secure loose objects; travel may be difficult for high-profile vehicles." : "Gusty winds. Secure loose objects."],
     ["coastal", "Coastal flooding & high surf", t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected." : "Minor coastal flooding or rough surf possible."],
@@ -176,7 +176,7 @@ function build(data) {
     const t = top(key);
     if (!t) { const m = new Date().getUTCMonth() + 1; const inSeason = key === "winter" ? (m >= 10 || m <= 4) : key === "heat" ? (m >= 5 && m <= 9) : false; if (alerts && inSeason) quiet.push(title.toLowerCase()); continue; }
     const all = groupFeats(key);
-    impacts.push({ key, title, level: t.type, states: statesOf(all), text: msg(t.type), tagFeats: t.feats });
+    impacts.push({ key, title: typeof title === "function" ? title(t.type) : title, level: t.type, states: statesOf(all), text: msg(t.type), tagFeats: t.feats });
     layers.push({ key, feats: all, opacity: key === "wind" ? 0.3 : 0.45, hatch: key === "wind" });
   }
 
@@ -352,7 +352,7 @@ function draw({ impacts, layers, quiet, missing }, now) {
 <rect width="${W}" height="${H}" fill="#f4f6f8"/>
 <rect width="${W}" height="${MAP_TOP - 10}" fill="#0f2a3d"/>
 <text x="30" y="46" font-size="32" font-weight="700" fill="#fff">Today's Weather Impacts</text>
-<text x="30" y="74" font-size="18" fill="#b9def2">${esc(date)}</text>
+<text x="30" y="74" font-size="18" fill="#b9def2" xml:space="preserve">${" ".repeat(43)}${esc(date)}</text>
 <text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">NOAA outlooks &amp; NWS alerts as of ${esc(time)} CT</text>
 ${alertSvg}
 ${panels}
