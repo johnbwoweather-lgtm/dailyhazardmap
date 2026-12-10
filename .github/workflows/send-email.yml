@@ -2,9 +2,7 @@ name: Send daily email
 
 on:
   workflow_dispatch:
-      # Sends at 6:15 AM Central, after the 5:30 AM map build.
-    # GitHub runs on UTC and ignores daylight saving, so there are two lines;
-    # the gate job skips whichever one doesn't match the season.
+   
  
 
     inputs:
