@@ -1,13 +1,12 @@
 name: Send daily email
 
 on:
-  schedule:
-    # Sends at 6:15 AM Central, after the 5:30 AM map build.
+  workflow_dispatch:
+      # Sends at 6:15 AM Central, after the 5:30 AM map build.
     # GitHub runs on UTC and ignores daylight saving, so there are two lines;
     # the gate job skips whichever one doesn't match the season.
-    - cron: "15 12 * * *"   # winter (CST)
-    - cron: "15 11 * * *"   # summer (CDT)
-  workflow_dispatch:
+ 
+
     inputs:
       test_email:
         description: "Send only a TEST to this address (leave blank to send to everyone)"
