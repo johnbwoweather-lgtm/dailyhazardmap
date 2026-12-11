@@ -237,6 +237,7 @@ function ranges(ix, days) {
 // Significant: CPC Moderate/High risk, or WPC flooding likely/occurring
 const isMajor = x => ["MDT", "HIGH", "LIKELY", "FLOODING"].includes(x.label);
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const titleCase = t => t.replace(/\b\w+/g, (w, i) => i && /^(of|or|and|to|in|the)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1));
 
 function draw({ title, days, rows, ev, missing, sourceLine, src, notes, notesFrom, notesMaxAge }) {
   const W = 1200, MAP_TOP = 96;
@@ -282,6 +283,31 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, notes, notesFro
       let shapes = ""; const seen = new Set();
       for (const e of evs) { const kk = `${e.level}|${geoArea(e.f).toFixed(9)}`; if (seen.has(kk)) continue; seen.add(kk);
         const d = gp(e.f); if (d) shapes += `<path d="${d}" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="${1 + 0.5 * e.level}"/>`; }
+      // Map labels like NOAA's: hazard name + dates on each area (largest parts first, no overlaps)
+      const cands = [];
+      for (const e of evs) { const g = e.f && e.f.geometry; if (!g) continue;
+        const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+        for (const pc of polys) { const part = { type: "Feature", geometry: { type: "Polygon", coordinates: pc } };
+          const ar = gp.area(part); if (ar < 120) continue; const [cx, cy] = gp.centroid(part); if (!isFinite(cx)) continue;
+          cands.push({ e, ar, cx, cy }); } }
+      cands.sort((a, b) => b.e.level - a.e.level || b.ar - a.ar);
+      const placed = [], seenLbl = new Set(); let labels = "";
+      const L0 = y + HEAD + 4, L1 = y + PH - 40;
+      for (const k of cands) {
+        const name = titleCase(k.e.long), md = dayInfo(k.e.start).md + (k.e.end && k.e.end !== k.e.start ? `–${dayInfo(k.e.end).md}` : "");
+        const key2 = `${name}|${md}|${Math.round(k.cx / 40)}|${Math.round(k.cy / 40)}`; if (seenLbl.has(key2)) continue;
+        const bw = Math.max(name.length * 7.4, md.length * 7.4) + 8, bh = 32;
+        let spot = null;
+        for (const [dx, dy] of [[0, 0], [0, -34], [0, 34], [bw * 0.6, 0], [-bw * 0.6, 0], [0, -68], [0, 68]]) {
+          let bx = Math.min(Math.max(k.cx + dx - bw / 2, x + 4), x + pw - bw - 4), by = Math.min(Math.max(k.cy + dy - bh / 2, L0), L1 - bh);
+          if (!placed.some(q => bx < q[0] + q[2] && q[0] < bx + bw && by < q[1] + q[3] && q[1] < by + bh)) { spot = [bx, by]; break; }
+        }
+        if (!spot) continue; seenLbl.add(key2); placed.push([spot[0], spot[1], bw, bh]);
+        const tx = spot[0] + bw / 2;
+        labels += `<g font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">
+          <text x="${tx}" y="${spot[1] + 13}" font-size="12.5" fill="#0f2a3d">${esc(name)}</text>
+          <text x="${tx}" y="${spot[1] + 28}" font-size="12.5" fill="${HZ[r.hz].ink || "#0f2a3d"}">${esc(md)}</text></g>`;
+      }
       // Key: the levels on this map, lightest to darkest
       const lv = []; for (const e of evs) if (!lv.some(l => l.long === e.long)) lv.push(e);
       let kx = x + 14, key = "";
@@ -303,6 +329,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, notes, notesFro
         ${shapes}
         <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
         <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>
+        ${labels}
         </g>
         ${key}
       </g>`;
@@ -433,5 +460,3 @@ for (const period of [
   if (missing.length) console.log(`  missing: ${missing.join(", ")}`);
 }
 if (failures === 2) process.exit(1);
-
-
