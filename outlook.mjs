@@ -3,6 +3,8 @@
 //   node outlook.mjs --fixtures DIR   -> saved files instead (testing)
 // Days 3-7:  WPC Days 3-7 Hazards (precipitation, temperature, wildfire/drought)
 // Days 8-14: CPC Week-2 Hazards (composite + Slight/Moderate/High risk probabilistic areas)
+// Forecaster notes on each image: WPC Extended Forecast Discussion (Weather/Hazards Highlights)
+//   and CPC Week-2 Hazards Outlook (synopsis + hazards list), read from their web pages each run.
 import { geoArea, geoAlbers, geoPath, geoBounds } from "d3-geo";
 import fs from "fs";
 import path from "path";
@@ -66,6 +68,75 @@ function parseKML(text) {
     if (polys.length && name) feats.push({ type: "Feature", properties: { label: name, start, end }, geometry: { type: "MultiPolygon", coordinates: polys } });
   }
   return { type: "FeatureCollection", features: feats };
+}
+
+// ---------------------------------------------------------------- forecaster notes (text)
+const WPC_EPD = "https://www.wpc.ncep.noaa.gov/discussions/hpcdiscussions.php?disc=pmdepd";
+const CPC_PAGE = `${CPC}/threats.php`;
+async function getPage(name, url) {
+  if (FIX) { const f = path.join(FIX, `${name}.html`); return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null; }
+  for (let a = 1; a <= 3; a++) {
+    try { const r = await fetch(url, { headers: { "User-Agent": "BWO-impacts-map (github actions)" } }); if (r.ok) return await r.text(); if (r.status < 500) return null; }
+    catch (e) { console.warn(`${name}: ${e.message}`); }
+    await new Promise(r => setTimeout(r, 3000 * a));
+  }
+  return null;
+}
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", deg: "°" };
+const decodeEnt = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : ENT[e.toLowerCase()] ?? m);
+// HTML -> plain text, keeping line breaks
+const toText = html => decodeEnt(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, "")
+  .replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|pre|b|strong)>|<(ul|ol|li)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, "")).replace(/\r/g, "").replace(/[ \t]+\n/g, "\n");
+// Join hard-wrapped lines into paragraphs; blank lines separate paragraphs
+const paras = s => s.split(/\n\s*\n/).map(p => p.replace(/([a-z])-\s*\n\s*([a-z])/g, "$1-$2").replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
+  January: 0, February: 1, March: 2, April: 3, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
+const isoOf = (mon, day, yr) => MON[mon] === undefined ? null : `${yr}-${String(MON[mon] + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+const prettyIssued = (time, iso) => iso ? `${time ? time + ", " : ""}${dayInfo(iso).short} ${dayInfo(iso).mon}` : (time || "");
+
+// WPC Extended Forecast Discussion -> headline + Weather/Hazards Highlights
+function parseWPC(html) {
+  if (!html) return null;
+  const txt = toText(html);
+  const start = txt.search(/Extended Forecast Discussion\s*\n\s*NWS Weather Prediction Center/i);
+  const body = start >= 0 ? txt.slice(start) : txt;
+  const iss = /\n\s*(\d{3,4} [AP]M [A-Z]{3,4}) \w{3} (\w{3}) (\d{1,2}) (\d{4})/.exec(body);
+  const time = iss ? iss[1].replace(/^(\d{1,2})(\d\d)/, "$1:$2") : "";
+  const issued = iss ? isoOf(iss[2], iss[3], iss[4]) : null;
+  const head = /Valid[^\n]*\n[\s\S]*?\.\.\.([^.\n][\s\S]*?)\.\.\./.exec(body);
+  const sec = /\.\.\.\s*Pattern Overview and Weather\/Hazards Highlights\s*\.\.\.([\s\S]*?)(?:Additional 3-7 Day Hazard information|\$\$|$)/i.exec(body)
+    || /\.\.\.\s*Weather\/Hazards Highlights\s*\.\.\.([\s\S]*?)(?:Additional 3-7 Day Hazard information|\$\$|$)/i.exec(body);
+  if (!sec) return null;
+  let ps = paras(sec[1]);
+  // Drop the forecaster sign-off ("Kebede/Oudit") left at the end
+  if (ps.length) ps[ps.length - 1] = ps[ps.length - 1].replace(/([.!?])\s+[A-Z][A-Za-z'.-]*(?:\s*\/\s*[A-Z][A-Za-z'.-]*)*\s*$/, "$1");
+  ps = ps.filter(p => !/^[A-Z][A-Za-z'.-]*(\s*\/\s*[A-Z][A-Za-z'.-]*)*$/.test(p));
+  if (!ps.length) return null;
+  return { issued, time, headline: head ? head[1].replace(/\s+/g, " ").trim() : "", paras: ps, bullets: [] };
+}
+
+// CPC Week-2 Hazards Outlook page -> synopsis + hazards list
+function parseCPC(html) {
+  if (!html) return null;
+  const txt = toText(html);
+  const iss = /(\d{3,4} [AP]M [A-Z]{3,4}) (\w+) (\d{1,2}),? (\d{4})/.exec(txt);
+  const made = /Made (\w+) (\d{1,2}), (\d{4})/.exec(txt);
+  const time = iss ? iss[1].replace(/^(\d{1,2})(\d\d)/, "$1:$2") : "";
+  const issued = iss ? isoOf(iss[2], iss[3], iss[4]) : made ? isoOf(made[1], made[2], made[3]) : null;
+  const syn = /Synopsis:\s*([\s\S]*?)\n\s*Hazards\b/i.exec(txt);
+  // Hazard bullets: the <li> items between the "Hazards" heading and "Detailed Summary"
+  const s0 = Math.max(0, html.search(/Synopsis:/i)), sub = html.slice(s0);
+  const hs0 = sub.search(/>\s*Hazards\s*</i), he0 = sub.search(/Detailed Summary/i);
+  const hs = hs0 >= 0 ? s0 + hs0 : -1, he = he0 >= 0 ? s0 + he0 : -1;
+  let bullets = hs >= 0 ? [...html.slice(hs, he > hs ? he : undefined).matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)]
+    .map(m => decodeEnt(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim()).filter(Boolean) : [];
+  if (!bullets.length) { // plain-text fallback
+    const b = /\n\s*Hazards\s*\n([\s\S]*?)\n\s*Detailed Summary/i.exec(txt);
+    if (b) bullets = b[1].split("\n").map(s => s.replace(/^[\s*•-]+/, "").trim()).filter(s => s.length > 20);
+  }
+  const synopsis = syn ? syn[1].replace(/\s+/g, " ").trim() : "";
+  if (!synopsis && !bullets.length) return null;
+  return { issued, time, headline: "", paras: synopsis ? [synopsis] : [], bullets };
 }
 
 // ---------------------------------------------------------------- hazard vocabulary
@@ -167,7 +238,7 @@ function ranges(ix, days) {
 const isMajor = x => ["MDT", "HIGH", "LIKELY", "FLOODING"].includes(x.label);
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-function draw({ title, days, rows, ev, missing, sourceLine, src }) {
+function draw({ title, days, rows, ev, missing, sourceLine, src, notes, notesFrom, notesMaxAge }) {
   const W = 1200, MAP_TOP = 96;
   let y = MAP_TOP;
 
@@ -280,7 +351,39 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
       ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + off + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
     py[col] += h + 14;
   }
-  const footY = Math.max(...py) + 6, H = footY + (missing.length ? 74 : 52);
+  // Forecaster notes
+  let notesSvg = "", ny = Math.max(...py) + 4;
+  if (notes) {
+    const NX = 30, NW = W - 60, CH = 118, LH = 23;
+    const age = notes.issued ? diff(TODAY, notes.issued) : 99;
+    const old = age > notesMaxAge;
+    const hdr = `${notesFrom}${notes.time || notes.issued ? " · issued " + prettyIssued(notes.time, notes.issued) : ""}`;
+    const items = [];
+    if (notes.headline) wrap(notes.headline, CH - 4).forEach(l => items.push({ t: l, b: true }));
+    let budget = 22;
+    for (const p of notes.paras) { const ls = wrap(p, CH); if (budget <= 0) break;
+      const take = ls.slice(0, budget); if (take.length < ls.length) take[take.length - 1] = take[take.length - 1].replace(/\s*\S*$/, " …");
+      take.forEach(l => items.push({ t: l })); budget -= take.length; items.push({ gap: true }); }
+    for (const b of notes.bullets) wrap(b, CH - 3).forEach((l, k) => items.push({ t: l, bullet: k === 0, indent: true }));
+    while (items.length && items[items.length - 1].gap) items.pop();
+    const lines = items.reduce((n, it) => n + (it.gap ? 0.45 : 1), 0);
+    const h = 58 + (old ? 24 : 0) + lines * LH + 12;
+    let yy = ny + 58 + (old ? 24 : 0), body = "";
+    for (const it of items) {
+      if (it.gap) { yy += LH * 0.45; continue; }
+      const x0 = NX + 24 + (it.indent ? 20 : 0);
+      if (it.bullet) body += `<circle cx="${NX + 32}" cy="${yy - 5}" r="3.5" fill="#0f2a3d"/>`;
+      body += `<text x="${x0}" y="${yy}" font-size="16" ${it.b ? 'font-weight="700" ' : ""}fill="#1f2933">${esc(it.t)}</text>`;
+      yy += LH;
+    }
+    notesSvg = `<g><rect x="${NX}" y="${ny}" width="${NW}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/><rect x="${NX}" y="${ny}" width="7" height="${h}" rx="3" fill="#0f2a3d"/>
+      <text x="${NX + 24}" y="${ny + 31}" font-size="20" font-weight="700" fill="#0f2a3d">Forecaster notes</text>
+      <text x="${NX + NW - 16}" y="${ny + 30}" text-anchor="end" font-size="14" font-weight="700" fill="${old ? "#c2410c" : "#5f6b78"}">${esc(hdr.toUpperCase())}</text>
+      ${old ? `<text x="${NX + 24}" y="${ny + 56}" font-size="14" font-weight="700" fill="#c2410c">${esc(`Not current: these notes are ${age} days old; a newer discussion was not available.`)}</text>` : ""}
+      ${body}</g>`;
+    ny += h + 14;
+  }
+  const footY = ny + 2, H = footY + (missing.length ? 74 : 52);
   const a = dayInfo(days[0]), b = dayInfo(days[days.length - 1]);
   const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="DejaVu Sans">
@@ -291,6 +394,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
 ${alertSvg}
 ${panels}
 ${grid}${cards}
+${notesSvg}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">${esc(sourceLine)}</text>
 <text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Extended outlooks are less certain and may change. Generated automatically; see official products for detail.</text>
 ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
@@ -301,16 +405,20 @@ ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="7
 const g = (n, u) => getJSON(n, u, FIX);
 const [t37, p37, w37, t814, p814, w814] = await Promise.all([g("t37", q(1)), g("p37", q(4)), g("w37", q(7)), g("t814", q(3)), g("p814", q(6)), g("w814", q(8))]);
 const probs = await Promise.all(PROB_KML.map(n => getText(n, `${CPC}/${n}.kml`).then(parseKML)));
+const [wpcNotes, cpcNotes] = await Promise.all([
+  getPage("wpc_epd", WPC_EPD).then(h => { try { return parseWPC(h); } catch (e) { console.warn(`WPC notes: ${e.message}`); return null; } }),
+  getPage("cpc_threats", CPC_PAGE).then(h => { try { return parseCPC(h); } catch (e) { console.warn(`CPC notes: ${e.message}`); return null; } })]);
 
 let failures = 0;
 for (const period of [
-  { key: "days3-7", title: "Days 3–7 Hazards Outlook", n: 5, offset: 3, fcs: [[t37, "WPC temperature hazards"], [p37, "WPC precipitation hazards"], [w37, "WPC wildfire/drought"]], probs: null, src: "WPC",
+  { key: "days3-7", title: "Days 3–7 Hazards Outlook", n: 5, offset: 3, fcs: [[t37, "WPC temperature hazards"], [p37, "WPC precipitation hazards"], [w37, "WPC wildfire/drought"]], probs: null, src: "WPC", notes: wpcNotes, notesFrom: "WPC Extended Forecast Discussion", notesMaxAge: 1, notesName: "WPC forecaster notes",
     sourceLine: "Source: NOAA Weather Prediction Center Days 3–7 U.S. Hazards Outlook." },
-  { key: "days8-14", title: "Days 8–14 Hazards Outlook", n: 7, offset: 8, fcs: [[t814, "CPC temperature hazards"], [p814, "CPC precipitation hazards"], [w814, "CPC wildfire/drought"]], probs, src: "CPC",
+  { key: "days8-14", title: "Days 8–14 Hazards Outlook", n: 7, offset: 8, fcs: [[t814, "CPC temperature hazards"], [p814, "CPC precipitation hazards"], [w814, "CPC wildfire/drought"]], probs, src: "CPC", notes: cpcNotes, notesFrom: "CPC Week-2 Hazards Outlook", notesMaxAge: 3, notesName: "CPC forecaster notes",
     sourceLine: "Source: NOAA Climate Prediction Center Week-2 U.S. Hazards Outlook (composite and probabilistic)." },
 ]) {
   const missing = [];
   const ev = eventsFrom(period.fcs, period.probs, missing);
+  if (!period.notes) missing.push(period.notesName);
   const allMissing = period.fcs.every(([fc]) => !fc) && (!period.probs || period.probs.every(x => !x));
   if (allMissing) { console.error(`${period.key}: all sources failed - keeping the previous image`); failures++; continue; }
   // The outlook's own dates decide the columns (forecasts issued yesterday afternoon start a day earlier)
@@ -319,9 +427,11 @@ for (const period of [
   if (Math.abs(diff(first, addDays(TODAY, period.offset))) > 2) first = addDays(TODAY, period.offset);
   const days = [...Array(period.n)].map((_, i) => addDays(first, i));
   const rows = summarize(ev, days);
-  const svg = draw({ title: period.title, days, rows, ev, missing, sourceLine: period.sourceLine, src: period.src });
-  writeOutputs("docs", period.key, svg, { generated: now.toISOString(), days, hazards: rows.map(r => ({ hazard: r.hz, when: r.when, peak: r.peak.long, states: r.states, cells: r.cells.map(c => c && c.label) })), missing });
+  const svg = draw({ title: period.title, days, rows, ev, missing, sourceLine: period.sourceLine, src: period.src, notes: period.notes, notesFrom: period.notesFrom, notesMaxAge: period.notesMaxAge });
+  writeOutputs("docs", period.key, svg, { generated: now.toISOString(), days, hazards: rows.map(r => ({ hazard: r.hz, when: r.when, peak: r.peak.long, states: r.states, cells: r.cells.map(c => c && c.label) })), notes: period.notes, missing });
   console.log(`Wrote docs/${period.key}.png  (${rows.map(r => `${HZ[r.hz].title}: ${r.when}`).join("; ") || "no hazards"})`);
   if (missing.length) console.log(`  missing: ${missing.join(", ")}`);
 }
 if (failures === 2) process.exit(1);
+
+
