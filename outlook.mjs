@@ -126,7 +126,7 @@ function eventsFrom(fcs, probFcs, missing) {
   for (const [fc, name] of fcs) {
     if (!fc) { missing.push(name); continue; }
     for (const f of clean(fc)) {
-      const p = f.properties; const m = COMPOSITE[p.label]; if (!m) continue;
+      const p = f.properties; const m = COMPOSITE[p.label]; if (!m || m[0] === "drought") continue; // drought left off these maps
       if (probLoaded && PROB_REPLACES.has(p.label)) continue;
       const s = p.start_date ? new Date(+p.start_date).toISOString().slice(0, 10) : null;
       const e = p.end_date ? new Date(+p.end_date).toISOString().slice(0, 10) : s;
