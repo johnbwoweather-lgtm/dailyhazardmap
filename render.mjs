@@ -245,7 +245,11 @@ function draw({ impacts, layers, quiet, missing }, now) {
   }
 
   // Quadrants: one map per hazard, most significant first (up to 4)
-  const shown = impacts.slice().sort((a, b) => rankOf(b) - rankOf(a)).slice(0, 4);
+  // An SPC Slight risk or higher always outranks coastal flooding.
+  const rank = new Map(impacts.map(i => [i, rankOf(i)]));
+  const spcSevere = impacts.find(i => i.key === "severe" && /Slight|Enhanced|Moderate|High/.test(String(i.level || "")));
+  if (spcSevere) for (const i of impacts) if (i.key === "coastal") rank.set(i, Math.min(rank.get(i), rank.get(spcSevere) - 1));
+  const shown = impacts.slice().sort((a, b) => rank.get(b) - rank.get(a)).slice(0, 4);
   const rest = impacts.filter(i => !shown.includes(i));
   const rows = shown.length <= 2 ? [shown] : [shown.slice(0, 2), shown.slice(2)];
   const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
