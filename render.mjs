@@ -36,7 +36,6 @@ const ALERT_GROUPS = {
   wind: ["Extreme Wind Warning", "High Wind Warning", "High Wind Watch", "Wind Advisory"],
   fire: ["Red Flag Warning", "Fire Weather Watch"],
   coastal: ["Coastal Flood Warning", "High Surf Warning", "Coastal Flood Advisory", "High Surf Advisory"],
-  fog: ["Dense Fog Advisory", "Freezing Fog Advisory"],
 };
 const ALL_ALERTS = Object.values(ALERT_GROUPS).flat();
 
@@ -155,7 +154,7 @@ function build(data) {
     const fFeats = groupFeats("flood");
     const fTag = best ? ero.filter(f => ERO_RANK(f.properties.outlook) === best) : floodAlert.feats;
     const major = best >= 3 ? { src: "WPC", name: ERO_NAME[best], what: "excessive rainfall", states: statesOf(fTag, 0.1) } : null;
-    impacts.push({ key: "flood", major, title: "Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
+    impacts.push({ key: "flood", major, title: "Heavy Rain and Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
     for (const f of ero.slice().sort((a, b) => ERO_RANK(a.properties.outlook) - ERO_RANK(b.properties.outlook))) {
       const st = CAT_STYLE[[0, 1, 2, 4, 5][ERO_RANK(f.properties.outlook)]];
       layers.push({ key: "flood", feats: [f], fill: st.fill, stroke: st.line, name: st.name, opacity: 0.85 });
@@ -165,13 +164,22 @@ function build(data) {
 
   // Alert-only categories
   const simple = [
-    ["winter", "Winter weather", t => /Blizzard|Ice Storm|Warning/.test(t) ? "Snow and ice will make travel hazardous." : /Watch/.test(t) ? "A significant winter storm is possible." : "Slick roads possible. Allow extra travel time."],
-    ["cold", t => /Extreme/.test(t) ? "Dangerous cold" : "Cold wind chills", t => /Extreme/.test(t) ? "Dangerously cold wind chills. Limit time outdoors." : "Cold wind chills. Dress in layers."],
     ["heat", "Dangerous heat", t => /Extreme|Excessive/.test(t) ? "Dangerous heat. Limit outdoor activity and stay hydrated." : "Hot conditions. Take breaks and drink water."],
     ["wind", "Strong winds", t => /High|Extreme/.test(t) ? "Damaging winds possible. Secure loose objects; travel may be difficult for high-profile vehicles." : "Gusty winds. Secure loose objects."],
     ["coastal", "Coastal flooding & high surf", t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected." : "Minor coastal flooding or rough surf possible."],
-    ["fog", "Dense fog", () => "Reduced visibility. Slow down and use low-beam headlights."],
   ];
+  // Winter weather: winter storm warnings, watches and advisories plus cold wind chill alerts, in one box
+  {
+    const w = top("winter"), c = top("cold");
+    const wAll = groupFeats("winter"), cAll = groupFeats("cold");
+    if (w || c) {
+      const wMsg = !w ? "" : /Blizzard|Ice Storm|Warning/.test(w.type) ? "Snow and ice will make travel hazardous." : /Watch/.test(w.type) ? "A significant winter storm is possible." : "Slick roads possible. Allow extra travel time.";
+      const cMsg = !c ? "" : /Extreme/.test(c.type) ? "Dangerously cold wind chills; limit time outdoors." : "Cold wind chills; dress in layers.";
+      impacts.push({ key: "winter", title: "Winter weather", level: (w || c).type, states: statesOf([...wAll, ...cAll]), text: [wMsg, cMsg].filter(Boolean).join(" "), tagFeats: (w || c).feats });
+      if (wAll.length) layers.push({ key: "winter", feats: wAll, opacity: 0.45 });
+      if (cAll.length) layers.push({ key: "winter", feats: cAll, opacity: 0.45, fill: COLORS.cold });
+    } else if (alerts) { const m = new Date().getUTCMonth() + 1; if (m >= 10 || m <= 4) quiet.push("winter weather"); }
+  }
   for (const [key, title, msg] of simple) {
     const t = top(key);
     if (!t) { const m = new Date().getUTCMonth() + 1; const inSeason = key === "winter" ? (m >= 10 || m <= 4) : key === "heat" ? (m >= 5 && m <= 9) : false; if (alerts && inSeason) quiet.push(title.toLowerCase()); continue; }
@@ -218,7 +226,72 @@ function rankOf(it) {
   return r + (order.length - order.indexOf(it.key));
 }
 
+// Label for one hazard area: SPC/WPC category or the NWS alert type
+function areaLabel(key, f) {
+  const p = f.properties || {};
+  if (p.prod_type) return p.prod_type;
+  const spc = String(p.label || "").toUpperCase();
+  if (key === "severe" && SPC_RANK[spc]) return `SPC ${SPC_NAME[spc]} Risk (${SPC_RANK[spc]} of 5)`;
+  if (key === "fire" && FIRE_LEVEL(f)) return `SPC ${["", "Elevated", "Critical", "Extremely Critical"][FIRE_LEVEL(f)]} Fire Weather`;
+  if (key === "flood" && ERO_RANK(p.outlook)) return `WPC ${ERO_NAME[ERO_RANK(p.outlook)]} Risk (${ERO_RANK(p.outlook)} of 4)`;
+  return null;
+}
+
+// Most open spot inside a hazard area: inside this area, outside any smaller area drawn on top of it
+// (so a Marginal label sits on the Marginal ring, not on the Slight area inside it), within the panel.
+function spotFor(gp, f, all, [x0, y0, x1, y1]) {
+  const proj = gp.projection(), A = gp.area(f);
+  const inner = all.filter(g => g !== f && gp.area(g) < A);
+  let [[bx0, by0], [bx1, by1]] = gp.bounds(f);
+  bx0 = Math.max(bx0, x0); by0 = Math.max(by0, y0); bx1 = Math.min(bx1, x1); by1 = Math.min(by1, y1);
+  if (!(bx1 > bx0 && by1 > by0)) return gp.centroid(f);
+  const step = Math.max(5, Math.min(bx1 - bx0, by1 - by0) / 40);
+  const good = [], bad = [];
+  for (let y = by0 - step; y <= by1 + step; y += step) for (let x = bx0 - step; x <= bx1 + step; x += step) {
+    const ll = proj.invert([x, y]);
+    const ok = x >= x0 && x <= x1 && y >= y0 && y <= y1 && ll && geoContains(f, ll) && !inner.some(g => geoContains(g, ll));
+    (ok ? good : bad).push([x, y]);
+  }
+  if (!good.length) return gp.centroid(f);
+  // Labels are wide, so horizontal room counts for less than vertical room
+  let bestP = good[0], bestD = -1;
+  for (const [x, y] of good) {
+    let d = Infinity;
+    for (const [u, v] of bad) { const e = ((u - x) * 0.35) ** 2 + (v - y) ** 2; if (e < d) d = e; }
+    if (d > bestD) { bestD = d; bestP = [x, y]; }
+  }
+  return bestP;
+}
+
+let layersForAnno = [];
+// One callout per area type, placed on its largest piece; nudged so labels don't overlap
+function annoSvg(gp, key, [x0, y0, x1, y1]) {
+  const best = new Map();
+  for (const L of layersForAnno.filter(L => L.key === key)) for (const f of L.feats) {
+    const t = areaLabel(key, f); if (!t) continue;
+    const a = gp.area(f); if (!(a > 0)) continue;
+    const b = best.get(t); if (!b || a > b.a) best.set(t, { a, f, c: L.stroke || L.fill || COLORS[key] });
+  }
+  const all = layersForAnno.filter(L => L.key === key).flatMap(L => L.feats);
+  const placed = []; let out = "";
+  // Highest category first so it gets the best spot
+  const items = [...best.entries()].sort((p, q) => q[1].a - p[1].a);
+  for (const [t, { f, c }] of items) {
+    const w = t.length * 7.4 + 18, h = 22;
+    let [cx, cy] = spotFor(gp, f, all, [x0, y0, x1, y1]); if (!isFinite(cx)) continue;
+    cx = Math.min(Math.max(cx, x0 + w / 2 + 4), x1 - w / 2 - 4); cy = Math.min(Math.max(cy, y0 + h / 2 + 2), y1 - h / 2 - 2);
+    for (let k = 0; k < 8 && placed.some(r => Math.abs(r[0] - cx) < (r[2] + w) / 2 && Math.abs(r[1] - cy) < h + 2); k++) {
+      cy += (k % 2 ? -1 : 1) * (k + 1) * (h + 3); cy = Math.min(Math.max(cy, y0 + h / 2 + 2), y1 - h / 2 - 2);
+    }
+    placed.push([cx, cy, w]);
+    out += `<g><rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" fill-opacity="0.93" stroke="${c}" stroke-width="1.6"/>
+      <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2933">${esc(t)}</text></g>`;
+  }
+  return out;
+}
+
 function draw({ impacts, layers, quiet, missing }, now) {
+  layersForAnno = layers;
   const W = 1200, MAP_TOP = 96;
   const colorOf = k => COLORS[k];
   const shapeSvg = (gp, key) => layers.filter(L => L.key === key).map(L => {
@@ -245,11 +318,12 @@ function draw({ impacts, layers, quiet, missing }, now) {
   }
 
   // Quadrants: one map per hazard, most significant first (up to 4)
-  // An SPC Slight risk or higher always outranks coastal flooding.
-  const rank = new Map(impacts.map(i => [i, rankOf(i)]));
-  const spcSevere = impacts.find(i => i.key === "severe" && /Slight|Enhanced|Moderate|High/.test(String(i.level || "")));
-  if (spcSevere) for (const i of impacts) if (i.key === "coastal") rank.set(i, Math.min(rank.get(i), rank.get(spcSevere) - 1));
-  const shown = impacts.slice().sort((a, b) => rank.get(b) - rank.get(a)).slice(0, 4);
+  // Coastal flooding never gets a map box, and fire weather only at SPC Critical or Extremely critical;
+  // otherwise they stay in the summary cards below. Winter weather always gets a box when it is active.
+  const boxable = impacts.filter(i => i.key !== "coastal" && !(i.key === "fire" && !/critical/i.test(String(i.level || "")))).sort((a, b) => rankOf(b) - rankOf(a));
+  const shown = boxable.slice(0, 4);
+  const winter = boxable.find(i => i.key === "winter");
+  if (winter && !shown.includes(winter)) shown[shown.length - 1] = winter;
   const rest = impacts.filter(i => !shown.includes(i));
   const rows = shown.length <= 2 ? [shown] : [shown.slice(0, 2), shown.slice(2)];
   const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
@@ -300,6 +374,7 @@ function draw({ impacts, layers, quiet, missing }, now) {
         ${shapeSvg(gp, it.key)}
         <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
         <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>
+        ${annoSvg(gp, it.key, [mx0, my0 + 4, mx1, my1 - (key ? 34 : 4)])}
         </g>
         ${key}
       </g>`;
@@ -334,7 +409,7 @@ function draw({ impacts, layers, quiet, missing }, now) {
     </g>`;
     py[col] += h + 14;
   });
-  if (quiet.length) {
+  if (false && quiet.length) { // "Not expected today" card turned off
     const col = py[0] <= py[1] ? 0 : 1; const x = 30 + col * (colW + 24); const y = py[col];
     const q = wrap(quiet.map((s, i) => i ? s : s[0].toUpperCase() + s.slice(1)).join(" · "), 58);
     const h = 44 + q.length * 22;
