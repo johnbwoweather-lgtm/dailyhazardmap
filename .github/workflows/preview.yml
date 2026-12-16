@@ -1,6 +1,6 @@
 name: Preview impacts map (test branch only)
 on: { push: { branches: [preview-impacts] } }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   preview:
     runs-on: ubuntu-latest
@@ -10,5 +10,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm ci && node dump.mjs && ls -la fx
-      - uses: actions/upload-artifact@v4
-        with: { name: fx, path: fx, retention-days: 1 }
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git add -f fx && git commit -m "Preview data" && git push origin HEAD:preview-impacts
