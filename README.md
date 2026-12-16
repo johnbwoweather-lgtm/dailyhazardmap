@@ -31,6 +31,8 @@ The week-ahead image has a map of every hazard area for the week, a day-by-day g
 
 **If NOAA is down:** the image shows a note about which data it couldn't get. If *every* source for a map fails, that map's previous image stays up.
 
+**If the NWS alerts come back empty or missing:** the script tries again, then checks api.weather.gov. If it still can't confirm the alerts, the previous map stays up and GitHub emails you, so the map never shows a false "all clear".
+
 ---
 
 ## One-time setup (about 20 minutes)

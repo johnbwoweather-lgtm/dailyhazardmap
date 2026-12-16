@@ -2,7 +2,7 @@
 //   node week.mjs                       -> live data, writes docs/week.png
 //   node week.mjs --fixtures DIR        -> saved JSON files instead (testing)
 import { geoCentroid, geoArea } from "d3-geo";
-import { MS, BBOX, GEO, TZ, getJSON, getPaged, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
 
 // Biggest single polygon among features, so a tag lands on a real shape (not between scattered pieces)
 const biggestPart = (feats, gp) => { let best = null, ba = 0;
@@ -55,7 +55,7 @@ async function load() {
   const wpcp = await g("wpcp", `${q(WPC37, 4, "label,start_date,end_date")}${BBOX}`);
   const wpct = await g("wpct", `${q(WPC37, 1, "label,start_date,end_date")}${BBOX}`);
   const where = encodeURIComponent(`prod_type IN (${ALERT_TYPES.map(a => `'${a}'`).join(",")})`);
-  const wwa = await getPaged("wwa", `${WWA}?where=${where}&outFields=prod_type,onset,ends,expiration${BBOX}${GEO}`, FIX);
+  const wwa = await getAlertsChecked(`${WWA}?where=${where}&outFields=prod_type,onset,ends,expiration${BBOX}${GEO}`, ALERT_TYPES, FIX);
   return { spc, ero, fire, wpcp, wpct, wwa };
 }
 

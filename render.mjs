@@ -7,7 +7,7 @@ import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
 import path from "path";
-import { statesOf, listStates, clean, writeOutputs } from "./lib.mjs";
+import { statesOf, listStates, clean, writeOutputs, getAlertsChecked } from "./lib.mjs";
 
 const OUT_DIR = "docs";
 const args = process.argv.slice(2);
@@ -63,16 +63,7 @@ async function getJSON(name, url) {
 
 async function getAlerts() {
   const where = encodeURIComponent(`prod_type IN (${ALL_ALERTS.map(a => `'${a}'`).join(",")})`);
-  if (FIXTURES) return getJSON("wwa", "");
-  const feats = [];
-  for (let offset = 0; offset < 20000; offset += 2000) {
-    const j = await getJSON("wwa", `${SOURCES.wwa}&where=${where}&orderByFields=objectid&resultOffset=${offset}&resultRecordCount=2000`);
-    if (!j) return feats.length ? { type: "FeatureCollection", features: feats } : null;
-    feats.push(...(j.features || []));
-    const more = j.exceededTransferLimit || (j.properties && j.properties.exceededTransferLimit);
-    if (!more) break;
-  }
-  return { type: "FeatureCollection", features: feats };
+  return getAlertsChecked(`${SOURCES.wwa}&where=${where}`, ALL_ALERTS, FIXTURES);
 }
 
 // ---------------------------------------------------------------- geometry helpers

@@ -45,6 +45,39 @@ export async function getPaged(name, baseUrl, fixtures) {
   return { type: "FeatureCollection", features: feats };
 }
 
+// ---------- NWS alerts, with a safety check
+// NOAA's map service sometimes answers "no alerts" for a few minutes while it reloads its data, which
+// would draw a false "all clear". So an empty or missing answer is tried again, then checked against a
+// second source (api.weather.gov). If the two don't agree, the script stops and the last map is kept.
+const LOWER48 = new Set("AL AZ AR CA CO CT DE DC FL GA ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" "));
+export const ALERTS_UNCONFIRMED = 3; // exit code the workflow looks for
+const PAUSE = +(process.env.ALERT_RETRY_MS || 20000);
+
+// How many of these alert types api.weather.gov has in effect for the lower 48 (null = no answer)
+async function countActiveAlerts(types) {
+  const j = await getJSON("api.weather.gov", "https://api.weather.gov/alerts/active?status=actual&message_type=alert,update");
+  if (!j || !Array.isArray(j.features)) return null;
+  const want = new Set(types);
+  return j.features.filter(({ properties: p }) => p && want.has(p.event)
+    && !(Date.parse(p.ends || p.expires) < Date.now())
+    && ((p.geocode && p.geocode.UGC) || []).some(u => LOWER48.has(u.slice(0, 2)))).length;
+}
+
+export async function getAlertsChecked(baseUrl, types, fixtures) {
+  if (fixtures) return getJSON("wwa", "", fixtures);
+  let fc = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    fc = await getPaged("wwa", baseUrl);
+    if (fc && fc.features.length) return fc;
+    console.warn(`wwa: ${fc ? "empty alert list" : "no answer"} (try ${attempt} of 3)`);
+    if (attempt < 3) await new Promise(r => setTimeout(r, PAUSE));
+  }
+  const n = await countActiveAlerts(types);
+  if (n === 0) { console.log("wwa: api.weather.gov also has no alerts of these types, so it really is quiet"); return { type: "FeatureCollection", features: [] }; }
+  console.log(`::error::NWS alerts could not be confirmed (map service: ${fc ? "empty list" : "no answer"}; api.weather.gov: ${n === null ? "no answer" : n + " alerts"}). Keeping the previous map.`);
+  process.exit(ALERTS_UNCONFIRMED);
+}
+
 // ---------- geometry
 const ringArea = r => { let a = 0; for (let i = 0, n = r.length - 1; i < n; i++) a += (r[i + 1][0] - r[i][0]) * (r[i + 1][1] + r[i][1]); return a; }; // >0 = clockwise
 // Drop slivers: rings with fewer than 4 points or (almost) no area. NOAA data contains these,
