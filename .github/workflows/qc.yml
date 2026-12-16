@@ -1,0 +1,42 @@
+name: Quality Control
+# Twice a day, after the morning email (6:15 AM CT) and the evening map build (5:31 PM CT):
+# checks every workflow in the three BWO repos, the published maps, and the weather at the
+# BWO Monitor locations. It changes nothing; it saves its report on the qc-report branch,
+# where the Claude "Quality Control" scheduled task reads it and sends the summary.
+on:
+  schedule:
+    - cron: "25 12 * * *"   # 6:25 AM CST (7:25 AM CDT)
+    - cron: "50 23 * * *"   # 5:50 PM CST (6:50 PM CDT)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+  checks: read
+
+concurrency:
+  group: quality-control
+  cancel-in-progress: false
+
+jobs:
+  qc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run the checks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node qc/qc.mjs
+      - name: Save the report on the qc-report branch
+        run: |
+          cd qc-out
+          git init -q -b qc-report
+          git config user.name "github-actions[bot]"
+          git config user.email "41898237+github-actions[bot]@users.noreply.github.com"
+          git add report.json report.md
+          git commit -qm "QC report $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" qc-report

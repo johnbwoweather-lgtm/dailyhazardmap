@@ -1,0 +1,19 @@
+{
+  "_note": "BWO Monitor (rainforecaster.com/bwo/) locations. Coordinates marked confirmed:false are estimates until checked against the page code.",
+  "locations": [
+    {"name": "Seattle",      "lat": 47.6062, "lon": -122.3321, "confirmed": false},
+    {"name": "Quincy",       "lat": 47.2343, "lon": -119.8526, "confirmed": false},
+    {"name": "Columbia",     "lat": 45.8400, "lon": -119.7000, "confirmed": false},
+    {"name": "Umatilla",     "lat": 45.9174, "lon": -119.3425, "confirmed": false},
+    {"name": "Ashburn",      "lat": 39.0438, "lon": -77.4874,  "confirmed": false},
+    {"name": "Manhattan NY", "lat": 40.7831, "lon": -73.9712,  "confirmed": false},
+    {"name": "Round Rock",   "lat": 30.5083, "lon": -97.6789,  "confirmed": false},
+    {"name": "Laredo",       "lat": 27.5306, "lon": -99.4803,  "confirmed": false},
+    {"name": "Ardmore",      "lat": 34.1743, "lon": -97.1436,  "confirmed": false},
+    {"name": "Manhattan KS", "lat": 39.1836, "lon": -96.5717,  "confirmed": false},
+    {"name": "Kalispell",    "lat": 48.1958, "lon": -114.3129, "confirmed": false},
+    {"name": "St. Charles",  "lat": 38.7881, "lon": -90.4974,  "confirmed": false},
+    {"name": "Birmingham",   "lat": 33.5186, "lon": -86.8104,  "confirmed": false},
+    {"name": "Dundee MI",    "lat": 41.9573, "lon": -83.6597,  "confirmed": false}
+  ]
+}
