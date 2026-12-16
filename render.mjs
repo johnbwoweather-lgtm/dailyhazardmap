@@ -317,74 +317,76 @@ function draw({ impacts, layers, quiet, missing }, now) {
     y += bh + 12;
   }
 
-  // Quadrants: one map per hazard, most significant first (up to 4)
-  // Coastal flooding never gets a map box, and fire weather only at SPC Critical or Extremely critical;
-  // otherwise they stay in the summary cards below. Winter weather always gets a box when it is active.
-  const boxable = impacts.filter(i => i.key !== "coastal" && !(i.key === "fire" && !/critical/i.test(String(i.level || "")))).sort((a, b) => rankOf(b) - rankOf(a));
-  const shown = boxable.slice(0, 4);
-  const winter = boxable.find(i => i.key === "winter");
-  if (winter && !shown.includes(winter)) shown[shown.length - 1] = winter;
-  const rest = impacts.filter(i => !shown.includes(i));
-  const rows = shown.length <= 2 ? [shown] : [shown.slice(0, 2), shown.slice(2)];
-  const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
-  let panels = "";
-  if (!shown.length) {
-    const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5]).fitExtent([[60, y + 20], [W - 60, y + PH - 20]], nation));
-    panels += `<rect x="20" y="${y}" width="${W - 40}" height="${PH}" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`;
-    y += PH + GAP;
-  }
-  for (const row of rows) {
-    if (!row.length) continue;
-    const pw = (W - 40 - GAP * (row.length - 1)) / row.length;
-    row.forEach((it, k) => {
-      const x = 20 + k * (pw + GAP), c = it.color || COLORS[it.key];
-      // Zoom to the hazard: its bounding box plus a margin, never smaller than ~14° x 8°, never wider than the lower 48
-      const feats = layers.filter(L => L.key === it.key).flatMap(L => L.feats);
-      let [[lo0, la0], [lo1, la1]] = geoBounds({ type: "FeatureCollection", features: feats });
-      lo0 -= 1.5; lo1 += 1.5; la0 -= 1.2; la1 += 1.2;
-      const grow = (a0, a1, min) => { const m = (a0 + a1) / 2, h = Math.max(a1 - a0, min) / 2; return [m - h, m + h]; };
-      [lo0, lo1] = grow(lo0, lo1, 14); [la0, la1] = grow(la0, la1, 8);
-      lo0 = Math.max(lo0, -125.5); lo1 = Math.min(lo1, -66.5); la0 = Math.max(la0, 24); la1 = Math.min(la1, 49.6);
-      const box = []; for (let i = 0; i <= 8; i++) { const t = i / 8; box.push([lo0 + (lo1 - lo0) * t, la0], [lo0 + (lo1 - lo0) * t, la1], [lo0, la0 + (la1 - la0) * t], [lo1, la0 + (la1 - la0) * t]); }
-      const mx0 = x + 10, my0 = y + HEAD + 6, mx1 = x + pw - 10, my1 = y + PH - 8;
-      const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
-        .fitExtent([[mx0, my0], [mx1, my1]], { type: "MultiPoint", coordinates: box }));
-      const clipId = `clip-${it.key}`;
-      const where = it.states.length ? listStates(it.states, row.length === 1 ? 16 : 9) : "";
-      const lvl = String(it.level || "").toUpperCase();
-      // Key for panels with risk categories (SPC / WPC) or alert outlines
-      let key = ""; const seen = new Set(); let kx = x + 14;
-      for (const L of layers.filter(L => L.key === it.key && L.name)) {
-        if (seen.has(L.name)) continue; seen.add(L.name);
-        const sw = L.outline ? `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" fill="none" stroke="${L.stroke}" stroke-width="2" stroke-dasharray="4 2"/>` : `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${L.fill}" stroke="${L.stroke}" stroke-width="1.5"/>`;
-        key += sw + `<text x="${kx + 19}" y="${y + PH - 19}" font-size="12" fill="#1f2933">${esc(L.name)}</text>`;
-        kx += 30 + L.name.length * 7.3;
+  // One map with every hazard on it, so they can be compared. Each hazard has its own color family
+  // (SPC and WPC share official colors, so here severe uses reds and rain uses greens by category).
+  const SEV_SHADE = { Marginal: "#f2a0a0", Slight: "#e5484d", Enhanced: "#c92a2a", Moderate: "#a4161a", High: "#6a040f" };
+  const RAIN_SHADE = { Marginal: "#a9dcab", Slight: "#52b45a", Moderate: "#2b8a3e", High: "#145c25" };
+  const ORDER = ["wind", "cold", "winter", "heat", "fire", "coastal", "flood", "severe", "tropical"];
+  const lyr = layers.map(L => {
+    let c = L.fill || COLORS[L.key], lab = L.name, dash = false, hatch = !!L.hatch;
+    if (L.key === "severe" && L.name) { c = SEV_SHADE[L.name] || COLORS.severe; lab = `Severe storms: SPC ${L.name}`; }
+    else if (L.key === "flood" && L.outline) { c = "#0b6e2f"; lab = "Flood watch/warning"; dash = true; }
+    else if (L.key === "flood" && L.name) { c = RAIN_SHADE[L.name] || COLORS.flood; lab = `Heavy rain: WPC ${L.name}`; }
+    else if (L.key === "winter" && L.fill === COLORS.cold) lab = "Cold wind chills";
+    else lab = (impacts.find(i => i.key === L.key) || {}).title || L.key;
+    return { ...L, c, lab, dash, hatch };
+  }).sort((a, b) => (ORDER.indexOf(a.key) - ORDER.indexOf(b.key)) || (a.dash - b.dash));
+  const MH = 700, mx0 = 30, my0 = y + 10, mx1 = W - 30, my1 = y + MH - 60;
+  const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5]).fitExtent([[mx0 + 10, my0 + 6], [mx1 - 10, my1 - 14]], nation));
+  const shapes = lyr.filter(L => !L.dash).map(L => {
+    const d = L.feats.map(f => gp(f) || "").join(" "); if (!d.trim()) return "";
+    return L.hatch ? `<path d="${d}" fill="url(#hatch-${L.key})" stroke="${L.c}" stroke-width="1" stroke-opacity="0.7"/>`
+      : `<path d="${d}" fill="${L.c}" fill-opacity="0.6" stroke="${L.c}" stroke-width="1.3" stroke-opacity="0.95"/>`;
+  }).join("\n") + lyr.filter(L => L.dash).map(L => `<path d="${L.feats.map(f => gp(f) || "").join(" ")}" fill="none" stroke="${L.c}" stroke-width="2.2" stroke-dasharray="6 4"/>`).join("");
+  // Labels: one per area type, on its largest piece, kept apart from each other
+  const placed = []; let labels = "";
+  const box = [mx0 + 4, my0 + 4, mx1 - 4, my1 + 4];
+  for (const key of ORDER.slice().reverse()) {
+    const mine = lyr.filter(L => L.key === key);
+    const best = new Map();
+    for (const L of mine) for (const f of L.feats) {
+      const t = areaLabel(key, f); if (!t) continue;
+      const a = gp.area(f); if (!(a > 0)) continue;
+      const b = best.get(t); if (!b || a > b.a) best.set(t, { a, f, c: L.dash ? "#0b6e2f" : L.c });
+    }
+    const all = mine.flatMap(L => L.feats);
+    for (const [t, { f, c }] of [...best.entries()].sort((p, q) => q[1].a - p[1].a)) {
+      const w = t.length * 7.4 + 18, h = 22;
+      let [cx, cy] = spotFor(gp, f, all, box); if (!isFinite(cx)) continue;
+      const clamp = () => { cx = Math.min(Math.max(cx, box[0] + w / 2), box[2] - w / 2); cy = Math.min(Math.max(cy, box[1] + h / 2), box[3] - h / 2); };
+      clamp(); const ox = cx, oy = cy;
+      for (let k = 0; k < 12 && placed.some(r => Math.abs(r[0] - cx) < (r[2] + w) / 2 + 4 && Math.abs(r[1] - cy) < h + 3); k++) {
+        cy = oy + (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (h + 4); cx = ox; clamp();
       }
-      if (key) key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
-      panels += `<g>
-        <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
-        <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
-        <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
-        <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(it.title)}</text>
-        <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(lvl)}</text>
-        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(where)}</text>
-        <clipPath id="${clipId}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
-        <g clip-path="url(#${clipId})">
-        <path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
-        ${shapeSvg(gp, it.key)}
-        <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
-        <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>
-        ${annoSvg(gp, it.key, [mx0, my0 + 4, mx1, my1 - (key ? 34 : 4)])}
-        </g>
-        ${key}
-      </g>`;
-    });
-    y += PH + GAP;
+      placed.push([cx, cy, w]);
+      labels += `<g><rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" fill-opacity="0.94" stroke="${c}" stroke-width="2"/>
+        <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2933">${esc(t)}</text></g>`;
+    }
   }
-  if (rest.length) {
-    panels += `<text x="30" y="${y + 6}" font-size="15" fill="#5f6b78">Also today (not mapped): ${esc(rest.map(r => r.title).join(" · "))}. Details below.</text>`;
-    y += 22;
+  // Key: one swatch per hazard / category, in the same order as the drawing (top layer first)
+  const keyItems = []; const seenK = new Set();
+  for (const L of lyr.slice().reverse()) { if (seenK.has(L.lab)) continue; seenK.add(L.lab); keyItems.push(L); }
+  let kx = mx0 + 12, ky = my1 + 22, keySvg = "";
+  for (const L of keyItems) {
+    const wItem = 26 + L.lab.length * 7.6 + 18;
+    if (kx + wItem > mx1 - 8) { kx = mx0 + 12; ky += 24; }
+    const sw = L.dash ? `<rect x="${kx}" y="${ky - 11}" width="16" height="13" fill="none" stroke="${L.c}" stroke-width="2" stroke-dasharray="4 2"/>`
+      : L.hatch ? `<rect x="${kx}" y="${ky - 11}" width="16" height="13" fill="url(#hatch-${L.key})" stroke="${L.c}" stroke-width="1.2"/>`
+      : `<rect x="${kx}" y="${ky - 11}" width="16" height="13" rx="2" fill="${L.c}" fill-opacity="0.75" stroke="${L.c}" stroke-width="1.2"/>`;
+    keySvg += sw + `<text x="${kx + 22}" y="${ky}" font-size="13.5" fill="#1f2933">${esc(L.lab)}</text>`;
+    kx += wItem;
   }
+  const panelH = Math.max(MH, ky + 16 - y);
+  let panels = `<g>
+    <rect x="20" y="${y}" width="${W - 40}" height="${panelH}" rx="10" fill="#dbe9f5"/>
+    <path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+    ${shapes}
+    <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
+    <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>
+    ${labels}
+    ${keyItems.length ? `<rect x="${mx0}" y="${my1 + 4}" width="${mx1 - mx0}" height="${ky + 10 - my1 - 4}" rx="6" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${keySvg}` : ""}
+  </g>`;
+  y += panelH + 14;
   const MAP_END = y;
 
   // Cards
