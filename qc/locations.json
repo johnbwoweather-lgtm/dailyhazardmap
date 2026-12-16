@@ -1,19 +1,103 @@
 {
-  "_note": "BWO Monitor (rainforecaster.com/bwo/) locations. Coordinates marked confirmed:false are estimates until checked against the page code.",
-  "locations": [
-    {"name": "Seattle",      "lat": 47.6062, "lon": -122.3321, "confirmed": false},
-    {"name": "Quincy",       "lat": 47.2343, "lon": -119.8526, "confirmed": false},
-    {"name": "Columbia",     "lat": 45.8400, "lon": -119.7000, "confirmed": false},
-    {"name": "Umatilla",     "lat": 45.9174, "lon": -119.3425, "confirmed": false},
-    {"name": "Ashburn",      "lat": 39.0438, "lon": -77.4874,  "confirmed": false},
-    {"name": "Manhattan NY", "lat": 40.7831, "lon": -73.9712,  "confirmed": false},
-    {"name": "Round Rock",   "lat": 30.5083, "lon": -97.6789,  "confirmed": false},
-    {"name": "Laredo",       "lat": 27.5306, "lon": -99.4803,  "confirmed": false},
-    {"name": "Ardmore",      "lat": 34.1743, "lon": -97.1436,  "confirmed": false},
-    {"name": "Manhattan KS", "lat": 39.1836, "lon": -96.5717,  "confirmed": false},
-    {"name": "Kalispell",    "lat": 48.1958, "lon": -114.3129, "confirmed": false},
-    {"name": "St. Charles",  "lat": 38.7881, "lon": -90.4974,  "confirmed": false},
-    {"name": "Birmingham",   "lat": 33.5186, "lon": -86.8104,  "confirmed": false},
-    {"name": "Dundee MI",    "lat": 41.9573, "lon": -83.6597,  "confirmed": false}
-  ]
+ "_note": "Copied from the BWO Monitor page code (CAMPUSES in the Active Weather Hazards module). Keep in step with the page.",
+ "locations": [
+  {
+   "id": "seattle",
+   "name": "Seattle",
+   "lat": 47.4954,
+   "lon": -122.2906,
+   "row": 1
+  },
+  {
+   "id": "quincy",
+   "name": "Quincy",
+   "lat": 47.2461,
+   "lon": -119.8153,
+   "row": 1
+  },
+  {
+   "id": "columbia",
+   "name": "Columbia",
+   "lat": 47.4076,
+   "lon": -120.1916,
+   "row": 1
+  },
+  {
+   "id": "umatilla",
+   "name": "Umatilla",
+   "lat": 45.923,
+   "lon": -119.295,
+   "row": 1
+  },
+  {
+   "id": "ashburn",
+   "name": "Ashburn",
+   "lat": 39.017,
+   "lon": -77.459,
+   "row": 1
+  },
+  {
+   "id": "manhattan-ny",
+   "name": "Manhattan NY",
+   "lat": 40.711,
+   "lon": -74.0004,
+   "row": 1
+  },
+  {
+   "id": "roundrock",
+   "name": "Round Rock",
+   "lat": 30.4885,
+   "lon": -97.664,
+   "row": 1
+  },
+  {
+   "id": "laredo",
+   "name": "Laredo",
+   "lat": 27.5306,
+   "lon": -99.4803,
+   "row": 2
+  },
+  {
+   "id": "ardmore",
+   "name": "Ardmore",
+   "lat": 34.1743,
+   "lon": -97.1436,
+   "row": 2
+  },
+  {
+   "id": "manhattan",
+   "name": "Manhattan KS",
+   "lat": 39.1836,
+   "lon": -96.5717,
+   "row": 2
+  },
+  {
+   "id": "kalispell",
+   "name": "Kalispell",
+   "lat": 48.1958,
+   "lon": -114.3129,
+   "row": 2
+  },
+  {
+   "id": "stcharles",
+   "name": "St. Charles",
+   "lat": 38.7881,
+   "lon": -90.4974,
+   "row": 2
+  },
+  {
+   "id": "birmingham",
+   "name": "Birmingham",
+   "lat": 33.5186,
+   "lon": -86.8104,
+   "row": 2
+  },
+  {
+   "id": "dundee",
+   "name": "Dundee MI",
+   "lat": 41.9573,
+   "lon": -83.6597,
+   "row": 2
+  }
+ ]
 }
