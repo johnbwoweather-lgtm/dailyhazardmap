@@ -98,29 +98,32 @@ const levelOf = e => { e = (e || "").toLowerCase(); return e.includes("warning")
 const levelFor = (m, v) => { if (v == null || !isFinite(v)) return null; for (const [t, l] of m.levels) if (m.dir === ">=" ? v >= t : v <= t) return l; return null; };
 const API = "https://api.weather.gov", GEO = { headers: {} };
 function localDate(ms, tz) { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms); }
-function next5(tz) { const s = new Date(localDate(Date.now(), tz) + "T12:00:00Z"); return [0, 1, 2, 3, 4].map(i => new Date(s.getTime() + i * 864e5).toISOString().slice(0, 10)); }
+// The report saves SAVE_DAYS of forecast (the SDC Weather Impact sheet uses them all); flags still use the first FLAG_DAYS, like the page.
+const SAVE_DAYS = 8, FLAG_DAYS = 5;
+function nextDays(tz) { const s = new Date(localDate(Date.now(), tz) + "T12:00:00Z"); return Array.from({ length: SAVE_DAYS }, (_, i) => new Date(s.getTime() + i * 864e5).toISOString().slice(0, 10)); }
 function conv(v, u = "") { if (/degC/.test(u)) return v * 9 / 5 + 32; if (/km_h-1/.test(u)) return v * 0.621371; if (/m_s-1/.test(u)) return v * 2.23694; if (/:mm$/.test(u)) return v / 25.4; if (/:m$/.test(u)) return v * 39.3701; return v; }
 function durHours(d) { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(d || "") || []; return Math.max(1, (+m[1] || 0) * 24 + (+m[2] || 0)); }
 function inRing(lon, lat, ring) { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) ins = !ins; } return ins; }
 function inGeometry(lon, lat, g) { if (!g) return false; const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []; return polys.some(p => inRing(lon, lat, p[0]) && !p.slice(1).some(h => inRing(lon, lat, h))); }
 
 async function nwsDays(z) {
-  const g = (await get(z.gridUrl)).properties, tz = z.timeZone || "UTC", dates = next5(tz), acc = {};
-  dates.forEach(d => { acc[d] = { gust: null, precip: 0, snow: 0, high: null, low: null }; });
+  const g = (await get(z.gridUrl)).properties, tz = z.timeZone || "UTC", dates = nextDays(tz), acc = {};
+  dates.forEach(d => { acc[d] = { gust: null, precip: 0, snow: 0, high: null, low: null, pop: null, precip_hours: 0, snow_hours: 0 }; });   // *_hours: hours with NWS amounts (0 = none issued, not dry)
   const each = (s, fn) => { for (const v of (s && s.values) || []) { if (v.value == null) continue; const [t, d] = v.validTime.split("/"); const n = durHours(d), t0 = Date.parse(t), val = conv(v.value, s.uom); for (let h = 0; h < n; h++) { const a = acc[localDate(t0 + h * 36e5, tz)]; if (a) fn(a, val, n); } } };
   each(g.windGust, (a, v) => { a.gust = Math.max(a.gust ?? -Infinity, v); });
-  each(g.quantitativePrecipitation, (a, v, n) => { a.precip += v / n; });
-  each(g.snowfallAmount, (a, v, n) => { a.snow += v / n; });
+  each(g.quantitativePrecipitation, (a, v, n) => { a.precip += v / n; a.precip_hours++; });
+  each(g.snowfallAmount, (a, v, n) => { a.snow += v / n; a.snow_hours++; });
+  each(g.probabilityOfPrecipitation, (a, v) => { a.pop = Math.max(a.pop ?? 0, v); });
   each(g.temperature, (a, v) => { a.high = Math.max(a.high ?? -Infinity, v); a.low = Math.min(a.low ?? Infinity, v); });
   return dates.map(d => ({ date: d, ...acc[d] }));
 }
 async function omDays(L) {
-  const d = (await get(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&daily=temperature_2m_max,temperature_2m_min,rain_sum,snowfall_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=5`)).daily;
+  const d = (await get(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&daily=temperature_2m_max,temperature_2m_min,rain_sum,snowfall_sum,wind_gusts_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=${SAVE_DAYS}`)).daily;
   return d.time.map((date, i) => ({ date, high: d.temperature_2m_max[i], low: d.temperature_2m_min[i], precip: d.rain_sum[i], snow: d.snowfall_sum[i], gust: d.wind_gusts_10m_max[i] }));
 }
 function flagsOf(days) {
   const by = {};   // metric -> worst flag
-  days.forEach(day => Object.entries(METRICS).forEach(([k, m]) => {
+  days.slice(0, FLAG_DAYS).forEach(day => Object.entries(METRICS).forEach(([k, m]) => {
     const l = levelFor(m, day[k]); if (!l) return;
     if (!by[k] || RANK[l] < RANK[by[k].level]) by[k] = { level: l, text: `${m.label(day[k])} ${day.date}` };
   }));
