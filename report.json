@@ -1,0 +1,1710 @@
+{
+  "generated": "2026-12-19T13:12:24.868Z",
+  "workflows": [
+    {
+      "repo": "dailyhazardmap",
+      "workflow": "Build daily impacts maps",
+      "file": ".github/workflows/daily.yml",
+      "branch": "main",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "finished": "2026-12-19T12:16:06Z",
+      "hours_ago": 0.9,
+      "url": "https://github.com/johnbwoweather-lgtm/dailyhazardmap/actions/runs/50486110926",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 0.9
+    },
+    {
+      "repo": "dailyhazardmap",
+      "workflow": "Preview impacts map (test branch only)",
+      "file": ".github/workflows/preview.yml",
+      "branch": "preview-impacts",
+      "event": "push",
+      "conclusion": "success",
+      "finished": "2026-12-16T18:00:41Z",
+      "hours_ago": 67.2,
+      "url": "https://github.com/johnbwoweather-lgtm/dailyhazardmap/actions/runs/49866209736",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 67.2
+    },
+    {
+      "repo": "dailyhazardmap",
+      "workflow": "Quality Control",
+      "file": ".github/workflows/qc.yml",
+      "branch": "main",
+      "event": "schedule",
+      "conclusion": "success",
+      "finished": "2026-12-19T00:12:16Z",
+      "hours_ago": 13,
+      "url": "https://github.com/johnbwoweather-lgtm/dailyhazardmap/actions/runs/50416165226",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 13
+    },
+    {
+      "repo": "dailyhazardmap",
+      "workflow": "Send daily email",
+      "file": ".github/workflows/send-email.yml",
+      "branch": "main",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "finished": "2026-12-19T12:30:50Z",
+      "hours_ago": 0.7,
+      "url": "https://github.com/johnbwoweather-lgtm/dailyhazardmap/actions/runs/50487538922",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 0.7
+    },
+    {
+      "repo": "dailyhazardmap",
+      "workflow": "pages-build-deployment",
+      "file": "dynamic/pages/pages-build-deployment",
+      "branch": "main",
+      "event": "dynamic",
+      "conclusion": "success",
+      "finished": "2026-12-16T17:37:57Z",
+      "hours_ago": 67.6,
+      "url": "https://github.com/johnbwoweather-lgtm/dailyhazardmap/actions/runs/49861385329",
+      "recent": [
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 67.6
+    },
+    {
+      "repo": "Weather-Summary",
+      "workflow": "Long Lead Outlooks",
+      "file": ".github/workflows/long-lead-outlooks.yml",
+      "branch": "main",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "finished": "2026-12-16T17:05:03Z",
+      "hours_ago": 68.1,
+      "url": "https://github.com/johnbwoweather-lgtm/Weather-Summary/actions/runs/49854022070",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 68.1
+    },
+    {
+      "repo": "Weather-Summary",
+      "workflow": "Sandbox maps",
+      "file": ".github/workflows/sandbox-maps.yml",
+      "branch": "main",
+      "event": "schedule",
+      "conclusion": "success",
+      "finished": "2026-12-19T12:18:05Z",
+      "hours_ago": 0.9,
+      "url": "https://github.com/johnbwoweather-lgtm/Weather-Summary/actions/runs/50486279438",
+      "recent": [
+        "success",
+        "failure",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 0.9
+    },
+    {
+      "repo": "Weather-Summary",
+      "workflow": "TV forecast preview",
+      "file": ".github/workflows/tv-preview.yml",
+      "branch": "tv-forecast-maps",
+      "event": "push",
+      "conclusion": "success",
+      "finished": "2026-12-18T20:45:07Z",
+      "hours_ago": 16.5,
+      "url": "https://github.com/johnbwoweather-lgtm/Weather-Summary/actions/runs/50384591531",
+      "recent": [
+        "success",
+        "failure",
+        "success",
+        "failure",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 16.5
+    },
+    {
+      "repo": "Weather-Summary",
+      "workflow": "Weather Summary",
+      "file": ".github/workflows/weather-summary.yml",
+      "branch": "main",
+      "event": "schedule",
+      "conclusion": "success",
+      "finished": "2026-12-19T11:56:54Z",
+      "hours_ago": 1.3,
+      "url": "https://github.com/johnbwoweather-lgtm/Weather-Summary/actions/runs/50484373764",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 1.3
+    },
+    {
+      "repo": "Weather-Summary",
+      "workflow": "pages-build-deployment",
+      "file": "dynamic/pages/pages-build-deployment",
+      "branch": "main",
+      "event": "dynamic",
+      "conclusion": "success",
+      "finished": "2026-12-18T23:42:31Z",
+      "hours_ago": 13.5,
+      "url": "https://github.com/johnbwoweather-lgtm/Weather-Summary/actions/runs/50412258392",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 13.5
+    },
+    {
+      "repo": "BWO-Weekly-Weather-Briefing",
+      "workflow": "Deck preview",
+      "file": ".github/workflows/preview.yml",
+      "branch": "deck-preview-src",
+      "event": "push",
+      "conclusion": "success",
+      "finished": "2026-12-18T23:48:17Z",
+      "hours_ago": 13.4,
+      "url": "https://github.com/johnbwoweather-lgtm/BWO-Weekly-Weather-Briefing/actions/runs/50413086421",
+      "recent": [
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 13.4
+    },
+    {
+      "repo": "BWO-Weekly-Weather-Briefing",
+      "workflow": "Build BWO Weekly Weather Briefing",
+      "file": ".github/workflows/weekly.yml",
+      "branch": "main",
+      "event": "schedule",
+      "conclusion": "success",
+      "finished": "2026-12-19T11:53:24Z",
+      "hours_ago": 1.3,
+      "url": "https://github.com/johnbwoweather-lgtm/BWO-Weekly-Weather-Briefing/actions/runs/50483991661",
+      "recent": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ],
+      "last_success_hours_ago": 1.3
+    },
+    {
+      "repo": "BWO-Weekly-Weather-Briefing",
+      "workflow": "pages-build-deployment",
+      "file": "dynamic/pages/pages-build-deployment",
+      "branch": "main",
+      "event": "dynamic",
+      "conclusion": "success",
+      "finished": "2026-12-16T17:35:15Z",
+      "hours_ago": 67.6,
+      "url": "https://github.com/johnbwoweather-lgtm/BWO-Weekly-Weather-Briefing/actions/runs/49860825689",
+      "recent": [
+        "success"
+      ],
+      "last_success_hours_ago": 67.6
+    }
+  ],
+  "outputs": {
+    "impacts_map": {
+      "generated": "2026-12-19T12:15:38.095Z",
+      "hours_ago": 0.9,
+      "impacts": [
+        "Heavy Rain and Flooding",
+        "Winter weather",
+        "Strong winds",
+        "Coastal flooding & high surf",
+        "Fire weather"
+      ],
+      "missing_sources": []
+    },
+    "email_images": {
+      "run": "2026-12-19T12:15:42.648847+00:00",
+      "hours_ago": 0.9,
+      "failed": []
+    },
+    "weekly_map_map_tv": {
+      "last_updated": "2026-12-18T23:41:26Z",
+      "hours_ago": 13.5,
+      "message": "Maps 2026-12-18 PM"
+    },
+    "weekly_map_map_forecast": {
+      "last_updated": "2026-12-18T23:41:26Z",
+      "hours_ago": 13.5,
+      "message": "Maps 2026-12-18 PM"
+    },
+    "weekly_briefing": {
+      "deck_date": "December 19, 2026",
+      "warnings": []
+    }
+  },
+  "bwo_monitor": [
+    {
+      "name": "Seattle",
+      "outages": [],
+      "notes": [],
+      "nws_office": "SEW",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 13.809349104,
+          "precip": 0.10666666666666663,
+          "snow": 0,
+          "high": 45,
+          "low": 40
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 20.714023656,
+          "precip": 0.7333333333333332,
+          "snow": 0,
+          "high": 40,
+          "low": 37
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 11.50779092,
+          "precip": 0.013333333333333334,
+          "snow": 0,
+          "high": 39,
+          "low": 33
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 3.452337276,
+          "precip": 0.03666666666666667,
+          "snow": 0,
+          "high": 37,
+          "low": 31
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 6.904674552,
+          "precip": 0.12,
+          "snow": 0,
+          "high": 41,
+          "low": 32
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 45,
+          "low": 36.8,
+          "precip": 0.291,
+          "snow": 0.083,
+          "gust": 17
+        },
+        {
+          "date": "2026-12-20",
+          "high": 42.7,
+          "low": 34.2,
+          "precip": 0.439,
+          "snow": 0.999,
+          "gust": 26.2
+        },
+        {
+          "date": "2026-12-21",
+          "high": 40,
+          "low": 33.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 17.4
+        },
+        {
+          "date": "2026-12-22",
+          "high": 38.2,
+          "low": 31.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 5.1
+        },
+        {
+          "date": "2026-12-23",
+          "high": 42.1,
+          "low": 35.7,
+          "precip": 0.154,
+          "snow": 0,
+          "gust": 13.6
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [],
+      "mismatches": []
+    },
+    {
+      "name": "Quincy",
+      "outages": [],
+      "notes": [],
+      "nws_office": "OTX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 9.206232736,
+          "precip": 0.13333333333333333,
+          "snow": 0.5333333333333333,
+          "high": 40,
+          "low": 32
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 19.563244564,
+          "precip": 0.5600000000000003,
+          "snow": 3.7,
+          "high": 34,
+          "low": 30
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 18.412465472,
+          "precip": 0.006666666666666667,
+          "snow": 0.06666666666666667,
+          "high": 31,
+          "low": 22
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 8.055453644,
+          "precip": 0,
+          "snow": 0,
+          "high": 24,
+          "low": 15
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 5.75389546,
+          "precip": 0.0033333333333333335,
+          "snow": 0.03333333333333333,
+          "high": 23,
+          "low": 14
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 41.7,
+          "low": 32.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 18.8
+        },
+        {
+          "date": "2026-12-20",
+          "high": 32.5,
+          "low": 30.2,
+          "precip": 0.012,
+          "snow": 3.796,
+          "gust": 27.7
+        },
+        {
+          "date": "2026-12-21",
+          "high": 32.1,
+          "low": 16.3,
+          "precip": 0,
+          "snow": 0.055,
+          "gust": 6.5
+        },
+        {
+          "date": "2026-12-22",
+          "high": 25.6,
+          "low": 6.8,
+          "precip": 0,
+          "snow": 0,
+          "gust": 6.3
+        },
+        {
+          "date": "2026-12-23",
+          "high": 20.7,
+          "low": 6.1,
+          "precip": 0,
+          "snow": 0,
+          "gust": 5.8
+        }
+      ],
+      "nws_flags": [
+        "advisory: Snow 3.7 in 2026-12-20"
+      ],
+      "openmeteo_flags": [
+        "advisory: Snow 3.8 in 2026-12-20",
+        "advisory: Low 7°F 2026-12-22"
+      ],
+      "mismatches": [
+        "Low temp: Open-Meteo flags it (advisory, Low 7°F 2026-12-22), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Columbia",
+      "outages": [],
+      "notes": [],
+      "nws_office": "OTX",
+      "alerts": [
+        {
+          "event": "Winter Storm Watch",
+          "level": "watch",
+          "ends": "2026-12-20T22:00:00-08:00"
+        }
+      ],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 19.563244564,
+          "precip": 0.12333333333333332,
+          "snow": 0.7333333333333334,
+          "high": 40,
+          "low": 32
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 13.809349104,
+          "precip": 0.7333333333333337,
+          "snow": 7.000000000000004,
+          "high": 32,
+          "low": 26
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 23.01558184,
+          "precip": 0.006666666666666667,
+          "snow": 0.06666666666666667,
+          "high": 30,
+          "low": 21
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 10.357011828,
+          "precip": 0.0033333333333333335,
+          "snow": 0.03333333333333333,
+          "high": 24,
+          "low": 16
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 5.75389546,
+          "precip": 0.03333333333333333,
+          "snow": 0.3333333333333333,
+          "high": 24,
+          "low": 16
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 40.1,
+          "low": 34.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 17.2
+        },
+        {
+          "date": "2026-12-20",
+          "high": 34.3,
+          "low": 29.8,
+          "precip": 0,
+          "snow": 5.539,
+          "gust": 8.5
+        },
+        {
+          "date": "2026-12-21",
+          "high": 35.3,
+          "low": 16.8,
+          "precip": 0.004,
+          "snow": 0,
+          "gust": 7.6
+        },
+        {
+          "date": "2026-12-22",
+          "high": 27.7,
+          "low": 12.2,
+          "precip": 0,
+          "snow": 0,
+          "gust": 6.5
+        },
+        {
+          "date": "2026-12-23",
+          "high": 23,
+          "low": 11.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 4.3
+        }
+      ],
+      "nws_flags": [
+        "watch: Snow 7.0 in 2026-12-20"
+      ],
+      "openmeteo_flags": [
+        "advisory: Snow 5.5 in 2026-12-20"
+      ],
+      "mismatches": [
+        "Snowfall: NWS watch (Snow 7.0 in 2026-12-20) vs Open-Meteo advisory (Snow 5.5 in 2026-12-20)"
+      ]
+    },
+    {
+      "name": "Umatilla",
+      "outages": [],
+      "notes": [],
+      "nws_office": "PDT",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 20.714023656,
+          "precip": 0.30333333333333334,
+          "snow": 0,
+          "high": 47,
+          "low": 40
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 19.563244564,
+          "precip": 0.44333333333333325,
+          "snow": 0,
+          "high": 41,
+          "low": 36
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 29.920256392000002,
+          "precip": 0.013333333333333334,
+          "snow": 0,
+          "high": 41,
+          "low": 30
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 9.206232736,
+          "precip": 0.013333333333333334,
+          "snow": 0.13333333333333333,
+          "high": 34,
+          "low": 24
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 5.75389546,
+          "precip": 0.02,
+          "snow": 0.16666666666666666,
+          "high": 32,
+          "low": 24
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 45.9,
+          "low": 41.5,
+          "precip": 0.5,
+          "snow": 0,
+          "gust": 17.7
+        },
+        {
+          "date": "2026-12-20",
+          "high": 42.2,
+          "low": 34.4,
+          "precip": 0.226,
+          "snow": 0,
+          "gust": 18.3
+        },
+        {
+          "date": "2026-12-21",
+          "high": 40.7,
+          "low": 30.1,
+          "precip": 0.087,
+          "snow": 0,
+          "gust": 32.4
+        },
+        {
+          "date": "2026-12-22",
+          "high": 34,
+          "low": 23.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 6.9
+        },
+        {
+          "date": "2026-12-23",
+          "high": 28.5,
+          "low": 21.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 9.2
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [],
+      "mismatches": []
+    },
+    {
+      "name": "Ashburn",
+      "outages": [],
+      "notes": [],
+      "nws_office": "LWX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 41,
+          "low": 29
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 47,
+          "low": 24
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 17.26168638,
+          "precip": 0,
+          "snow": 0,
+          "high": 53,
+          "low": 34
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 53,
+          "low": 31
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 26.467919115999997,
+          "precip": 0,
+          "snow": 0,
+          "high": 63,
+          "low": 43
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 41.1,
+          "low": 28.8,
+          "precip": 0,
+          "snow": 0,
+          "gust": 22.1
+        },
+        {
+          "date": "2026-12-20",
+          "high": 48.6,
+          "low": 25.9,
+          "precip": 0,
+          "snow": 0,
+          "gust": 21.3
+        },
+        {
+          "date": "2026-12-21",
+          "high": 49.3,
+          "low": 35.9,
+          "precip": 0,
+          "snow": 0,
+          "gust": 20.4
+        },
+        {
+          "date": "2026-12-22",
+          "high": 53.5,
+          "low": 35.7,
+          "precip": 0,
+          "snow": 0,
+          "gust": 18.8
+        },
+        {
+          "date": "2026-12-23",
+          "high": 60.9,
+          "low": 43.5,
+          "precip": 0.406,
+          "snow": 0,
+          "gust": 36.9
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [
+        "advisory: Gusts 37 mph 2026-12-23"
+      ],
+      "mismatches": [
+        "Wind gust: Open-Meteo flags it (advisory, Gusts 37 mph 2026-12-23), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Manhattan NY",
+      "outages": [],
+      "notes": [],
+      "nws_office": "OKX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 45,
+          "low": 36
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 19.563244564,
+          "precip": 0,
+          "snow": 0,
+          "high": 46,
+          "low": 33
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 24.166360932000003,
+          "precip": 0,
+          "snow": 0,
+          "high": 49,
+          "low": 44
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 11.50779092,
+          "precip": 0,
+          "snow": 0,
+          "high": 49,
+          "low": 41
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 32.221814576,
+          "precip": 0,
+          "snow": 0,
+          "high": 62,
+          "low": 47
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 40.2,
+          "low": 31.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 19.9
+        },
+        {
+          "date": "2026-12-20",
+          "high": 41.8,
+          "low": 31.2,
+          "precip": 0,
+          "snow": 0,
+          "gust": 24
+        },
+        {
+          "date": "2026-12-21",
+          "high": 48.8,
+          "low": 40.2,
+          "precip": 0,
+          "snow": 0,
+          "gust": 30.6
+        },
+        {
+          "date": "2026-12-22",
+          "high": 45.3,
+          "low": 37,
+          "precip": 0,
+          "snow": 0,
+          "gust": 18.1
+        },
+        {
+          "date": "2026-12-23",
+          "high": 57.4,
+          "low": 45.2,
+          "precip": 0.224,
+          "snow": 0,
+          "gust": 37.4
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [
+        "advisory: Gusts 37 mph 2026-12-23"
+      ],
+      "mismatches": [
+        "Wind gust: Open-Meteo flags it (advisory, Gusts 37 mph 2026-12-23), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Round Rock",
+      "outages": [],
+      "notes": [],
+      "nws_office": "EWX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 14.960128196000001,
+          "precip": 0,
+          "snow": 0,
+          "high": 64,
+          "low": 36
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 14.960128196000001,
+          "precip": 0,
+          "snow": 0,
+          "high": 65,
+          "low": 43
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 16.110907288,
+          "precip": 0,
+          "snow": 0,
+          "high": 70,
+          "low": 56
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 25.317140024,
+          "precip": 0.05,
+          "snow": 0,
+          "high": 75,
+          "low": 57
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 27.618698208,
+          "precip": 0,
+          "snow": 0,
+          "high": 57,
+          "low": 37
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 62.2,
+          "low": 33.2,
+          "precip": 0,
+          "snow": 0,
+          "gust": 13.4
+        },
+        {
+          "date": "2026-12-20",
+          "high": 64.5,
+          "low": 41.7,
+          "precip": 0.001,
+          "snow": 0,
+          "gust": 17.7
+        },
+        {
+          "date": "2026-12-21",
+          "high": 66.1,
+          "low": 56.5,
+          "precip": 0.004,
+          "snow": 0,
+          "gust": 22.6
+        },
+        {
+          "date": "2026-12-22",
+          "high": 75.9,
+          "low": 57.8,
+          "precip": 0.016,
+          "snow": 0,
+          "gust": 32.2
+        },
+        {
+          "date": "2026-12-23",
+          "high": 59.2,
+          "low": 43.8,
+          "precip": 0,
+          "snow": 0,
+          "gust": 32
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [],
+      "mismatches": []
+    },
+    {
+      "name": "Laredo",
+      "outages": [],
+      "notes": [],
+      "nws_office": "CRP",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 14.960128196000001,
+          "precip": 0,
+          "snow": 0,
+          "high": 66,
+          "low": 47
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 4.603116368,
+          "precip": 0.07999999999999997,
+          "snow": 0,
+          "high": 68,
+          "low": 51
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 14.960128196000001,
+          "precip": 0,
+          "snow": 0,
+          "high": 75,
+          "low": 53
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 21.864802748000002,
+          "precip": 0,
+          "snow": 0,
+          "high": 83,
+          "low": 61
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 35.674151852,
+          "precip": 0,
+          "snow": 0,
+          "high": 69,
+          "low": 48
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 67.6,
+          "low": 49.7,
+          "precip": 0,
+          "snow": 0,
+          "gust": 20.6
+        },
+        {
+          "date": "2026-12-20",
+          "high": 61.1,
+          "low": 57.2,
+          "precip": 0.079,
+          "snow": 0,
+          "gust": 13.2
+        },
+        {
+          "date": "2026-12-21",
+          "high": 76.4,
+          "low": 55,
+          "precip": 0.014,
+          "snow": 0,
+          "gust": 20.4
+        },
+        {
+          "date": "2026-12-22",
+          "high": 84.8,
+          "low": 61,
+          "precip": 0,
+          "snow": 0,
+          "gust": 28.4
+        },
+        {
+          "date": "2026-12-23",
+          "high": 67.5,
+          "low": 50.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 36.2
+        }
+      ],
+      "nws_flags": [
+        "advisory: Gusts 36 mph 2026-12-23"
+      ],
+      "openmeteo_flags": [
+        "advisory: Gusts 36 mph 2026-12-23"
+      ],
+      "mismatches": []
+    },
+    {
+      "name": "Ardmore",
+      "outages": [],
+      "notes": [],
+      "nws_office": "OUN",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 59,
+          "low": 27
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 64,
+          "low": 36
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 24.166360932000003,
+          "precip": 0,
+          "snow": 0,
+          "high": 70,
+          "low": 47
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 23.01558184,
+          "precip": 0.12000000000000004,
+          "snow": 0,
+          "high": 69,
+          "low": 49
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 25.317140024,
+          "precip": 0,
+          "snow": 0,
+          "high": 46,
+          "low": 28
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 58.5,
+          "low": 25.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 19.2
+        },
+        {
+          "date": "2026-12-20",
+          "high": 65.3,
+          "low": 37.6,
+          "precip": 0,
+          "snow": 0,
+          "gust": 23.5
+        },
+        {
+          "date": "2026-12-21",
+          "high": 66.8,
+          "low": 53.1,
+          "precip": 0.004,
+          "snow": 0,
+          "gust": 40.3
+        },
+        {
+          "date": "2026-12-22",
+          "high": 65.9,
+          "low": 44.1,
+          "precip": 0,
+          "snow": 0,
+          "gust": 40.7
+        },
+        {
+          "date": "2026-12-23",
+          "high": 46.9,
+          "low": 36.1,
+          "precip": 0,
+          "snow": 0,
+          "gust": 37.4
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [
+        "advisory: Gusts 40 mph 2026-12-21"
+      ],
+      "mismatches": [
+        "Wind gust: Open-Meteo flags it (advisory, Gusts 40 mph 2026-12-21), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Manhattan KS",
+      "outages": [],
+      "notes": [],
+      "nws_office": "TOP",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 19.563244564,
+          "precip": 0,
+          "snow": 0,
+          "high": 54,
+          "low": 28
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 12.658570012,
+          "precip": 0,
+          "snow": 0,
+          "high": 59,
+          "low": 36
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 34.52337276,
+          "precip": 0,
+          "snow": 0,
+          "high": 64,
+          "low": 37
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 25.317140024,
+          "precip": 0.33,
+          "snow": 0.19999999999999998,
+          "high": 57,
+          "low": 33
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 26.467919115999997,
+          "precip": 0.2099999999999999,
+          "snow": 2.0000000000000004,
+          "high": 33,
+          "low": 21
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 52,
+          "low": 29.1,
+          "precip": 0,
+          "snow": 0,
+          "gust": 34.4
+        },
+        {
+          "date": "2026-12-20",
+          "high": 58.7,
+          "low": 33,
+          "precip": 0,
+          "snow": 0,
+          "gust": 19.2
+        },
+        {
+          "date": "2026-12-21",
+          "high": 62.5,
+          "low": 42.4,
+          "precip": 0,
+          "snow": 0,
+          "gust": 49.4
+        },
+        {
+          "date": "2026-12-22",
+          "high": 56.6,
+          "low": 33.5,
+          "precip": 0.134,
+          "snow": 1.213,
+          "gust": 47.6
+        },
+        {
+          "date": "2026-12-23",
+          "high": 35.5,
+          "low": 26.7,
+          "precip": 0.004,
+          "snow": 0,
+          "gust": 41.4
+        }
+      ],
+      "nws_flags": [
+        "advisory: Snow 2.0 in 2026-12-23"
+      ],
+      "openmeteo_flags": [
+        "advisory: Gusts 49 mph 2026-12-21"
+      ],
+      "mismatches": [
+        "Snowfall: NWS flags it (advisory, Snow 2.0 in 2026-12-23), Open-Meteo doesn't",
+        "Wind gust: Open-Meteo flags it (advisory, Gusts 49 mph 2026-12-21), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Kalispell",
+      "outages": [],
+      "notes": [],
+      "nws_office": "MSO",
+      "alerts": [
+        {
+          "event": "Winter Storm Watch",
+          "level": "watch",
+          "ends": "2026-12-21T05:00:00-07:00"
+        }
+      ],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 21.864802748000002,
+          "precip": 0.13333333333333333,
+          "snow": 0.5333333333333333,
+          "high": 38,
+          "low": 30
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 5.75389546,
+          "precip": 0.36333333333333345,
+          "snow": 4.633333333333334,
+          "high": 33,
+          "low": 26
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 21.864802748000002,
+          "precip": 0.12666666666666665,
+          "snow": 1.8333333333333337,
+          "high": 30,
+          "low": 21
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 5.75389546,
+          "precip": 0.02,
+          "snow": 0.19999999999999998,
+          "high": 22,
+          "low": 12
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 4.603116368,
+          "precip": 0,
+          "snow": 0,
+          "high": 20,
+          "low": 8
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 34.2,
+          "low": 21.1,
+          "precip": 0.122,
+          "snow": 2.921,
+          "gust": 23.9
+        },
+        {
+          "date": "2026-12-20",
+          "high": 29.3,
+          "low": 18.5,
+          "precip": 0,
+          "snow": 1.853,
+          "gust": 10.1
+        },
+        {
+          "date": "2026-12-21",
+          "high": 28.1,
+          "low": 12.4,
+          "precip": 0.008,
+          "snow": 2.398,
+          "gust": 17
+        },
+        {
+          "date": "2026-12-22",
+          "high": 17.9,
+          "low": 5.1,
+          "precip": 0,
+          "snow": 0.11,
+          "gust": 3.4
+        },
+        {
+          "date": "2026-12-23",
+          "high": 8.8,
+          "low": -4.2,
+          "precip": 0,
+          "snow": 0.028,
+          "gust": 2
+        }
+      ],
+      "nws_flags": [
+        "advisory: Snow 4.6 in 2026-12-20",
+        "advisory: Low 8°F 2026-12-23"
+      ],
+      "openmeteo_flags": [
+        "advisory: Snow 2.9 in 2026-12-19",
+        "watch: Low -4°F 2026-12-23"
+      ],
+      "mismatches": [
+        "Low temp: NWS advisory (Low 8°F 2026-12-23) vs Open-Meteo watch (Low -4°F 2026-12-23)"
+      ]
+    },
+    {
+      "name": "St. Charles",
+      "outages": [],
+      "notes": [],
+      "nws_office": "LSX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 25.317140024,
+          "precip": 0,
+          "snow": 0,
+          "high": 50,
+          "low": 27
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 18.412465472,
+          "precip": 0,
+          "snow": 0,
+          "high": 57,
+          "low": 36
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 23.01558184,
+          "precip": 0,
+          "snow": 0,
+          "high": 58,
+          "low": 34
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 28.7694773,
+          "precip": 0.15000000000000002,
+          "snow": 0,
+          "high": 62,
+          "low": 50
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 29.920256392000002,
+          "precip": 0.19000000000000009,
+          "snow": 0,
+          "high": 51,
+          "low": 27
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 48.1,
+          "low": 27.8,
+          "precip": 0,
+          "snow": 0,
+          "gust": 26.6
+        },
+        {
+          "date": "2026-12-20",
+          "high": 57.2,
+          "low": 34.7,
+          "precip": 0,
+          "snow": 0,
+          "gust": 38.7
+        },
+        {
+          "date": "2026-12-21",
+          "high": 58.7,
+          "low": 40.9,
+          "precip": 0,
+          "snow": 0,
+          "gust": 40.7
+        },
+        {
+          "date": "2026-12-22",
+          "high": 56.3,
+          "low": 50.2,
+          "precip": 0,
+          "snow": 0,
+          "gust": 38
+        },
+        {
+          "date": "2026-12-23",
+          "high": 57,
+          "low": 30,
+          "precip": 0.051,
+          "snow": 0,
+          "gust": 38.9
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [
+        "advisory: Gusts 39 mph 2026-12-20"
+      ],
+      "mismatches": [
+        "Wind gust: Open-Meteo flags it (advisory, Gusts 39 mph 2026-12-20), NWS doesn't"
+      ]
+    },
+    {
+      "name": "Birmingham",
+      "outages": [],
+      "notes": [],
+      "nws_office": "BMX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 13.809349104,
+          "precip": 0,
+          "snow": 0,
+          "high": 48,
+          "low": 28
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 9.206232736,
+          "precip": 0,
+          "snow": 0,
+          "high": 56,
+          "low": 29
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 9.206232736,
+          "precip": 0,
+          "snow": 0,
+          "high": 61,
+          "low": 33
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 29.920256392000002,
+          "precip": 0.41999999999999993,
+          "snow": 0,
+          "high": 63,
+          "low": 41
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 32.221814576,
+          "precip": 1.32,
+          "snow": 0,
+          "high": 69,
+          "low": 52
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 48.9,
+          "low": 26.8,
+          "precip": 0,
+          "snow": 0,
+          "gust": 15.7
+        },
+        {
+          "date": "2026-12-20",
+          "high": 57,
+          "low": 33.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 13.4
+        },
+        {
+          "date": "2026-12-21",
+          "high": 58.5,
+          "low": 41.3,
+          "precip": 0,
+          "snow": 0,
+          "gust": 19.2
+        },
+        {
+          "date": "2026-12-22",
+          "high": 57.7,
+          "low": 47.8,
+          "precip": 0.122,
+          "snow": 0,
+          "gust": 32.7
+        },
+        {
+          "date": "2026-12-23",
+          "high": 64.6,
+          "low": 50.6,
+          "precip": 0.114,
+          "snow": 0,
+          "gust": 26.8
+        }
+      ],
+      "nws_flags": [
+        "advisory: Precip 1.3 in 2026-12-23"
+      ],
+      "openmeteo_flags": [],
+      "mismatches": [
+        "Precipitation: NWS flags it (advisory, Precip 1.3 in 2026-12-23), Open-Meteo doesn't"
+      ]
+    },
+    {
+      "name": "Dundee MI",
+      "outages": [],
+      "notes": [],
+      "nws_office": "DTX",
+      "alerts": [],
+      "spc_mds": [],
+      "nws_days": [
+        {
+          "date": "2026-12-19",
+          "gust": 27.618698208,
+          "precip": 0,
+          "snow": 0,
+          "high": 33,
+          "low": 19
+        },
+        {
+          "date": "2026-12-20",
+          "gust": 27.618698208,
+          "precip": 0,
+          "snow": 0,
+          "high": 39,
+          "low": 30
+        },
+        {
+          "date": "2026-12-21",
+          "gust": 19.563244564,
+          "precip": 0,
+          "snow": 0,
+          "high": 38,
+          "low": 27
+        },
+        {
+          "date": "2026-12-22",
+          "gust": 26.467919115999997,
+          "precip": 0,
+          "snow": 0,
+          "high": 51,
+          "low": 32
+        },
+        {
+          "date": "2026-12-23",
+          "gust": 33.372593668,
+          "precip": 0,
+          "snow": 0,
+          "high": 59,
+          "low": 44
+        }
+      ],
+      "openmeteo_days": [
+        {
+          "date": "2026-12-19",
+          "high": 33.7,
+          "low": 30,
+          "precip": 0,
+          "snow": 0,
+          "gust": 32.4
+        },
+        {
+          "date": "2026-12-20",
+          "high": 40.2,
+          "low": 32,
+          "precip": 0,
+          "snow": 0,
+          "gust": 32.9
+        },
+        {
+          "date": "2026-12-21",
+          "high": 39.9,
+          "low": 26.5,
+          "precip": 0,
+          "snow": 0,
+          "gust": 23
+        },
+        {
+          "date": "2026-12-22",
+          "high": 50.8,
+          "low": 34.3,
+          "precip": 0.098,
+          "snow": 0,
+          "gust": 34.7
+        },
+        {
+          "date": "2026-12-23",
+          "high": 55.5,
+          "low": 45.4,
+          "precip": 0.205,
+          "snow": 0,
+          "gust": 34.2
+        }
+      ],
+      "nws_flags": [],
+      "openmeteo_flags": [],
+      "mismatches": []
+    }
+  ]
+}
