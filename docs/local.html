@@ -65,9 +65,9 @@ svg text{font-family:Inter,Arial,sans-serif}
       <div><svg id="map" role="img" viewBox="0 0 560 430"></svg><div class="key" id="key"></div></div>
     </section>
     <h2>Alerts in effect here</h2><div id="alerts"></div>
-    <h2>Hazards for the next 7 days</h2>
+    <section><h2>Hazards for the next 7 days</h2>
     <div class="scroll"><table id="grid"></table></div>
-    <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>None indicated</span></div>
+    <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>None indicated</span></div></section>
     <h2>The next 3 days, hour by hour</h2>
     <div class="charts" id="charts"></div>
     <section><h2>7-day forecast</h2><div class="week" id="week"></div></section>
@@ -268,7 +268,7 @@ function icon(url, alt) {
     : has(/fzra|sleet|rain_snow|snow_fzra/) ? cloud("#8c9bad", -7) + '<path d="M24 41l-4 11M46 41l-4 11" stroke="#1f8fcf" stroke-width="3.5" stroke-linecap="round"/>' + flake(35, 50)
     : has(/snow|blizzard/) ? cloud("#a9b8c8", -7) + flakes : has(/rain/) ? (has(/showers_hi/) ? small(sky) : "") + cloud("#8c9bad", -5) + drops
     : has(/fog|haze|smoke|dust/) ? cloud("#b9c5d2", -10) + '<path d="M12 42h48M18 49h40M12 56h44" stroke="#8c9bad" stroke-width="3.5" stroke-linecap="round"/>'
-    : has(/ovc/) ? cloud("#8c9bad") + wind : has(/bkn/) ? small(sky) + cloud("#a9b8c8", 2) + wind : has(/sct/) ? sky + `<g transform="translate(22 20) scale(.72)">${cloud("#b9c5d2")}</g>` + wind : has(/few/) ? sky + `<g transform="translate(32 28) scale(.5)">${cloud("#b9c5d2")}</g>` + wind : sky + wind;
+    : has(/ovc/) ? cloud("#8c9bad") + wind : has(/bkn/) ? small(sky) + cloud("#a9b8c8", 2) + wind : has(/sct/) ? sky + `<g transform="translate(22 20) scale(.72)">${cloud("#b9c5d2")}</g>` + wind : has(/few/) && !/^(sunny|clear)$/i.test(alt) ? sky + `<g transform="translate(32 28) scale(.5)">${cloud("#b9c5d2")}</g>` + wind : sky + wind;
   return `<svg viewBox="0 0 72 62" role="img" aria-label="${esc(alt)}">${g}</svg>`;
 }
 function week(periods) {                                    // pair each day with its night
