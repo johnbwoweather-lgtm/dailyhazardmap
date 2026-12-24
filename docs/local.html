@@ -217,8 +217,8 @@ function drawMap(d) {
     for (const f of topojson.feature(d.topo, d.topo.objects.counties).features) co += path(f.geometry);
     o += `<path d="${st}" fill="#f7f8f9" fill-rule="evenodd"/>`;
   }
-  const shown = (d.wwa?.features || []).filter(f => f.geometry && path(f.geometry)).map(f => ({ e: f.properties.prod_type, p: path(f.geometry) })).sort((a, b) => alertLevel(a.e) - alertLevel(b.e) || b.p.length - a.p.length);
-  const base = {}; for (const { e, p } of shown) { const col = COLOR[kind(e)]; const strong = Math.min(1, [0, .2, .36, .6, .85][alertLevel(e)] + (/warning/i.test(e) ? .18 : 0)); if (!seen.includes(e)) seen.push(e); base[e] = [col, strong]; o += `<path d="${p}" fill="${col}" fill-opacity="${strong}" stroke="${col}" stroke-width="${strong > .5 ? 1 : 0}" fill-rule="evenodd"/>`; }
+  const shown = (d.wwa?.features || []).filter(f => f.geometry && path(f.geometry)).reduce((m, f) => { const e = f.properties.prod_type, x = m.find(y => y.e === e); x ? x.p += path(f.geometry) : m.push({ e, p: path(f.geometry) }); return m; }, []).sort((a, b) => alertLevel(a.e) - alertLevel(b.e) || b.p.length - a.p.length);
+  const base = {}; for (const { e, p } of shown) { const col = COLOR[kind(e)]; const strong = Math.min(1, [0, .2, .36, .6, .85][alertLevel(e)] + (/warning/i.test(e) ? .18 : 0)); if (!seen.includes(e)) seen.push(e); base[e] = [col, strong]; o += `<path d="${p}" fill="${col}" fill-opacity="${strong}" stroke="${col}" stroke-width="${strong > .5 ? 1 : 0}"/>`; }
   o += `<path d="${co}" fill="none" stroke="#8795a6" stroke-width=".6"/><path d="${st}" fill="none" stroke="#2f3e50" stroke-width="1.6"/>`;
   const halo = 'paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"', cx = W / 2, cy = Ht / 2;
   for (const [n, la, lo] of CITIES) { const x = X(lo), y = Y(la); if (x < 40 || x > W - 40 || y < 14 || y > Ht - 14 || Math.hypot(x - cx, (y - cy) * 2.4) < 62) continue; o += `<circle cx="${x}" cy="${y}" r="3" fill="#1f2d3d"/><text x="${x}" y="${y - 7}" font-size="14" text-anchor="middle" fill="#1f2d3d" ${halo}>${esc(n)}</text>`; }
@@ -278,7 +278,7 @@ async function search(q) {
 $("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
 $("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
   navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000 }); });
-$("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1048px"; drawCharts(last); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = ""; drawCharts(last); });
+$("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; drawCharts(last); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; drawCharts(last); });
 addEventListener("resize", () => last && drawCharts(last));
 if (SNAP) { $("q").value = SNAP.q; for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
 else { const q = new URLSearchParams(location.search).get("q"); if (q) { $("q").value = q; search(q); } }
