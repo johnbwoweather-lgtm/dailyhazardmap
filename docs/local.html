@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Local Hazards</title>
+<meta name="claude:search" content="Local weather hazards page for one U.S. place: active National Weather Service alerts, a map with the alert areas, a seven-day hazard grid colored by risk level, and charts of temperature, rain and wind for the next three days.">
+<style>
+:root{color-scheme:light;--navy:#0d4280;--teal:#009fbf;--ink:#1f2d3d;--muted:#5a6b80;--rule:#d6dee8;--l1:#ffe27a;--l2:#ffa63d;--l3:#e2382d;--l4:#8e2a9b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,Arial,Helvetica,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:0 auto;padding:16px}
+h1,h2,h3{color:var(--navy);line-height:1.15;margin:0}h2{font-size:21px;margin:30px 0 10px}p{margin:0 0 10px}
+form{display:flex;flex-wrap:wrap;gap:8px}
+input{flex:1 1 220px;height:46px;padding:0 12px;font:16px Arial,sans-serif;border:1px solid #9fb0c3;border-radius:6px}
+button{height:46px;padding:0 16px;font:bold 15px Arial,sans-serif;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:#fff;cursor:pointer}
+button.alt{background:#fff;color:var(--navy)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#status{min-height:24px;margin:8px 0;font-size:15px;color:var(--muted)}
+#out{background:#fff;padding:0 0 12px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;border-top:7px solid var(--navy);padding:12px 0 8px;border-bottom:1px solid var(--rule)}
+.brand{font-weight:bold;letter-spacing:.06em;color:var(--navy);font-size:14px}.brand b{color:#007d97}
+.top .t{color:var(--muted);font-size:14px}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px;padding-top:18px;align-items:start}
+@media(max-width:760px){.lead{grid-template-columns:minmax(0,1fr)}}
+#place{font-size:18px;font-weight:bold;color:#007d97}
+h1{font-size:clamp(28px,4.4vw,40px);margin:4px 0 12px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin:16px 0 0}.facts div{font-size:14px;color:var(--muted);line-height:1.3}.facts b{display:block;font-size:27px;color:var(--navy)}
+#map{width:100%;display:block;border:1px solid var(--rule)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:6px}.key i{display:inline-block;width:15px;height:13px;margin-right:6px;vertical-align:-1px;border:1px solid #0004}
+.alert{border:1px solid var(--rule);border-radius:8px;padding:14px 16px;margin-bottom:10px}
+.alert h3{font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.tag{font-size:13px;padding:3px 9px;border-radius:4px}
+.alert .w{color:var(--muted);font-size:14px;margin:4px 0 8px}.alert p:last-child{margin:0}
+.scroll{overflow-x:auto}table{border-collapse:separate;border-spacing:3px;width:100%;min-width:680px;table-layout:fixed}
+th{font-size:14px;font-weight:bold;text-align:center;padding:4px 2px}th:first-child{width:128px;text-align:left}td{height:46px;text-align:center;font-size:13px;line-height:1.2;background:#eef2f6;border-radius:4px;padding:3px}
+.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3);color:#fff}.l4{background:var(--l4);color:#fff}
+.charts svg{display:block;width:100%;height:150px}.charts h3{font-size:15px;margin:14px 0 2px}
+.txt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}@media(max-width:760px){.txt{grid-template-columns:minmax(0,1fr);gap:10px}}.txt h3{font-size:16px;margin-bottom:4px}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:24px;padding-top:10px}.warn{color:#a01212;font-weight:bold}
+svg text{font-family:Inter,Arial,sans-serif}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form id="f">
+    <input id="q" type="text" aria-label="ZIP code or city and state" placeholder="ZIP code or city, e.g. 30040 or Cumming, GA" autocomplete="postal-code">
+    <button>Show my hazards</button>
+    <button type="button" class="alt" id="geo">Use my location</button>
+    <button type="button" class="alt" id="save" hidden>Save image</button>
+  </form>
+  <div id="status" role="status">Enter a U.S. ZIP code or city, or use your location.</div>
+  <main id="out" hidden>
+    <div class="top"><span class="brand">BLUE WATER <b>OUTLOOK</b></span><span class="t" id="when"></span></div>
+    <section class="lead">
+      <div><div id="place"></div><h1 id="head"></h1><div id="sum"></div><div class="facts" id="facts"></div></div>
+      <div><svg id="map" role="img" viewBox="0 0 560 430"></svg><div class="key" id="key"></div></div>
+    </section>
+    <h2>Alerts in effect here</h2><div id="alerts"></div>
+    <h2>Hazards for the next 7 days</h2>
+    <div class="scroll"><table id="grid"></table></div>
+    <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>None indicated</span></div>
+    <h2>The next 3 days, hour by hour</h2>
+    <div class="charts" id="charts"></div>
+    <h2>What to expect</h2><div class="txt" id="txt"></div>
+    <div class="foot" id="foot"></div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), SNAP = window.BWO_SNAPSHOT || null;       // SNAP: saved data for a review copy
+const now = () => SNAP ? SNAP.time : Date.now();
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const say = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "warn" : ""; };
+const API = "https://api.weather.gov", MS = "https://mapservices.weather.noaa.gov", TOPO = "https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json";
+const STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+const CITIES = [["Seattle",47.61,-122.33],["Spokane",47.66,-117.43],["Portland",45.52,-122.68],["Boise",43.62,-116.2],["Sacramento",38.58,-121.49],["San Francisco",37.77,-122.42],["Los Angeles",34.05,-118.24],["San Diego",32.72,-117.16],["Fresno",36.74,-119.79],["Las Vegas",36.17,-115.14],["Reno",39.53,-119.81],["Phoenix",33.45,-112.07],["Tucson",32.22,-110.97],["Flagstaff",35.2,-111.65],["Salt Lake City",40.76,-111.89],["Albuquerque",35.08,-106.65],["Denver",39.74,-104.99],["Colorado Springs",38.83,-104.82],["Billings",45.78,-108.5],["Missoula",46.87,-113.99],["Cheyenne",41.14,-104.82],["Bismarck",46.81,-100.78],["Fargo",46.88,-96.79],["Rapid City",44.08,-103.23],["Sioux Falls",43.55,-96.73],["Omaha",41.26,-95.94],["North Platte",41.12,-100.77],["Kansas City",39.1,-94.58],["Wichita",37.69,-97.33],["Manhattan",39.18,-96.57],["Dodge City",37.75,-100.02],["Oklahoma City",35.47,-97.52],["Tulsa",36.15,-95.99],["Amarillo",35.22,-101.83],["Lubbock",33.58,-101.86],["Midland",32,-102.08],["El Paso",31.76,-106.49],["Dallas",32.78,-96.8],["Austin",30.27,-97.74],["San Antonio",29.42,-98.49],["Houston",29.76,-95.37],["Corpus Christi",27.8,-97.4],["New Orleans",29.95,-90.07],["Baton Rouge",30.45,-91.15],["Shreveport",32.53,-93.75],["Little Rock",34.75,-92.29],["Memphis",35.15,-90.05],["Nashville",36.16,-86.78],["Knoxville",35.96,-83.92],["Chattanooga",35.05,-85.31],["Jackson",32.3,-90.18],["Birmingham",33.52,-86.8],["Montgomery",32.37,-86.3],["Huntsville",34.73,-86.59],["Mobile",30.69,-88.04],["Atlanta",33.75,-84.39],["Athens",33.96,-83.38],["Macon",32.84,-83.63],["Augusta",33.47,-81.97],["Savannah",32.08,-81.09],["Jacksonville",30.33,-81.66],["Tallahassee",30.44,-84.28],["Orlando",28.54,-81.38],["Tampa",27.95,-82.46],["Miami",25.76,-80.19],["Fort Myers",26.64,-81.87],["Charleston",32.78,-79.93],["Columbia",34,-81.03],["Greenville",34.85,-82.4],["Asheville",35.6,-82.55],["Charlotte",35.23,-80.84],["Raleigh",35.78,-78.64],["Richmond",37.54,-77.44],["Washington",38.91,-77.04],["Baltimore",39.29,-76.61],["Philadelphia",39.95,-75.17],["Pittsburgh",40.44,-80],["New York",40.71,-74.01],["Albany",42.65,-73.75],["Buffalo",42.89,-78.88],["Syracuse",43.05,-76.15],["Boston",42.36,-71.06],["Burlington",44.48,-73.21],["Portland",43.66,-70.26],["Cleveland",41.5,-81.69],["Columbus",39.96,-83],["Cincinnati",39.1,-84.51],["Detroit",42.33,-83.05],["Grand Rapids",42.96,-85.66],["Indianapolis",39.77,-86.16],["Louisville",38.25,-85.76],["Chicago",41.88,-87.63],["Springfield",39.78,-89.65],["St. Louis",38.63,-90.2],["Milwaukee",43.04,-87.91],["Madison",43.07,-89.4],["Green Bay",44.51,-88.01],["Minneapolis",44.98,-93.27],["Duluth",46.79,-92.1],["Des Moines",41.59,-93.62]];
+
+// ---------- hazard rules: same alert levels as the week-ahead map, same thresholds as the BWO Monitor flags
+const HZ = { tropical: "Tropical storm", severe: "Severe storms", flood: "Heavy rain and flooding", winter: "Snow and ice", wind: "Wind", cold: "Cold", heat: "Heat", fire: "Fire weather" };
+const COLOR = { tropical: "#d7263d", severe: "#d62828", flood: "#2f9e44", winter: "#1f6fd1", cold: "#3fb7c9", heat: "#e4572e", wind: "#b8894a", fire: "#d9480f", other: "#8a96a3" };
+const ALERTS = {
+  tropical: { "Hurricane Warning": 4, "Storm Surge Warning": 4, "Hurricane Watch": 3, "Tropical Storm Warning": 3, "Storm Surge Watch": 2, "Tropical Storm Watch": 2 },
+  severe: { "Tornado Warning": 4, "Severe Thunderstorm Warning": 3, "Tornado Watch": 3, "Severe Thunderstorm Watch": 2 },
+  flood: { "Flash Flood Warning": 3, "Flood Warning": 2, "Flood Watch": 2, "Flash Flood Watch": 2, "Flood Advisory": 1 },
+  winter: { "Blizzard Warning": 4, "Ice Storm Warning": 4, "Winter Storm Warning": 3, "Lake Effect Snow Warning": 3, "Winter Storm Watch": 2, "Winter Weather Advisory": 1 },
+  cold: { "Extreme Cold Warning": 3, "Extreme Cold Watch": 2, "Hard Freeze Warning": 2, "Freeze Warning": 1, "Freeze Watch": 1, "Frost Advisory": 1, "Cold Weather Advisory": 1 },
+  heat: { "Extreme Heat Warning": 3, "Excessive Heat Warning": 3, "Extreme Heat Watch": 2, "Heat Advisory": 1 },
+  wind: { "Extreme Wind Warning": 4, "High Wind Warning": 3, "High Wind Watch": 2, "Wind Advisory": 1 },
+  fire: { "Red Flag Warning": 2, "Fire Weather Watch": 1 },
+};
+const kind = e => Object.keys(ALERTS).find(k => ALERTS[k][e]) || "other";
+const alertLevel = e => ALERTS[kind(e)]?.[e] || (/warning/i.test(e) ? 3 : /watch/i.test(e) ? 2 : 1);
+const SPC_CAT = { MRGL: [1, "Marginal risk"], SLGT: [2, "Slight risk"], ENH: [3, "Enhanced risk"], MDT: [4, "Moderate risk"], HIGH: [4, "High risk"] };
+const ERO_CAT = [[/high/i, 4, "High risk"], [/moderate/i, 3, "Moderate risk"], [/slight/i, 2, "Slight risk"], [/marginal/i, 1, "Marginal risk"]];
+
+// ---------- data
+async function getJSON(url, tries = 3) {
+  if (SNAP) { const v = SNAP.data[url]; if (v === undefined) throw new Error("not in the saved copy"); if (typeof v !== "string") return v; url = v; }
+  for (let n = 1; ; n++) {
+    try {
+      const r = await fetch(url, { headers: { Accept: "application/geo+json, application/json" } });
+      if (!r.ok) { const e = new Error("HTTP " + r.status); e.code = r.status; throw e; }
+      const j = await r.json(); if (j.error) throw new Error(j.error.message || "service error"); return j;
+    } catch (e) { if (n >= tries || (e.code >= 400 && e.code < 500)) throw e; await new Promise(ok => setTimeout(ok, 1200 * n)); }
+  }
+}
+async function geocode(q) {
+  const zip = q.match(/^\s*(\d{5})/);
+  if (zip) { const p = (await getJSON("https://api.zippopotam.us/us/" + zip[1])).places[0]; return { lat: +p.latitude, lon: +p.longitude, label: `${p["place name"]}, ${p["state abbreviation"]} ${zip[1]}` }; }
+  const [city, st] = q.split(",").map(s => s.trim());
+  let r = (await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&format=json&countryCode=US&name=" + encodeURIComponent(city))).results || [];
+  if (st) { const full = (STATES[st.toUpperCase()] || st).toLowerCase(); r = r.filter(x => (x.admin1 || "").toLowerCase() === full); }
+  if (!r.length) throw new Error("not found");
+  const ab = Object.keys(STATES).find(k => STATES[k] === r[0].admin1);
+  return { lat: r[0].latitude, lon: r[0].longitude, label: r[0].name + (ab ? ", " + ab : "") };
+}
+const conv = (v, u = "") => /degC/.test(u) ? v * 9 / 5 + 32 : /km_h/.test(u) ? v * .621371 : /m_s/.test(u) ? v * 2.23694 : /:mm$/.test(u) ? v / 25.4 : /:m$/.test(u) ? v * 39.3701 : v;
+const hours = d => { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d) || []; return Math.max(1, (+m[1] || 0) * 24 + (+m[2] || 0)); };
+function hourly(s, start, n, spread) {              // one value per hour from 'start'; amounts are spread evenly over their period
+  const out = Array(n).fill(null);
+  for (const v of s?.values || []) { if (v.value == null) continue; const [t, d] = v.validTime.split("/"), h = hours(d), i0 = Math.round((Date.parse(t) - start) / 36e5), x = conv(v.value, s.uom) / (spread ? h : 1);
+    for (let i = Math.max(0, i0); i < Math.min(n, i0 + h); i++) out[i] = x; }
+  return out;
+}
+const at = (lat, lon) => `&geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&returnGeometry=false&f=json`;
+
+async function load(lat, lon) {
+  lat = +(+lat).toFixed(4); lon = +(+lon).toFixed(4);
+  const pt = (await getJSON(`${API}/points/${lat},${lon}`)).properties, miss = [];
+  const opt = (name, p) => p.catch(() => { miss.push(name); return null; });
+  const SPC = `${MS}/vector/rest/services/outlooks/SPC_wx_outlks/MapServer`, ERO = `${MS}/vector/rest/services/hazards/wpc_precip_hazards/MapServer`, FIRE = `${MS}/vector/rest/services/fire_weather/SPC_firewx/MapServer`;
+  const env = [lon - 2.7, lat - 1.75, lon + 2.7, lat + 1.75].map(v => v.toFixed(3)).join(",");
+  const [grid, fc, alerts, wwa, topo, spc, ero, fire] = await Promise.all([
+    opt("NWS hourly forecast", getJSON(pt.forecastGridData)), opt("NWS text forecast", getJSON(pt.forecast)),
+    opt("NWS alerts", getJSON(`${API}/alerts/active?point=${lat},${lon}`)),
+    opt("alert areas for the map", getJSON(`${MS}/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query?where=1%3D1&outFields=prod_type&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&maxAllowableOffset=0.005&returnGeometry=true&f=geojson`)),
+    opt("map outlines", getJSON(TOPO)),
+    Promise.all([1, 9, 17, 21, 22, 23, 24].map((l, i) => opt(`storm outlook day ${i + 1}`, getJSON(`${SPC}/${l}/query?where=1%3D1&outFields=${i < 3 ? "label,dn,valid" : "dn,idp_source"}${at(lat, lon)}`)))),
+    Promise.all([0, 1, 2, 3, 4].map(l => opt(`flood outlook day ${l + 1}`, getJSON(`${ERO}/${l}/query?where=1%3D1&outFields=outlook,dn,valid_time${at(lat, lon)}`)))),
+    Promise.all([1, 4, 8, 11, 14, 17, 20].map((l, i) => opt(`fire outlook day ${i + 1}`, getJSON(`${FIRE}/${l}/query?where=1%3D1&outFields=*${at(lat, lon)}`)))),
+  ]);
+  return { lat, lon, pt, grid: grid?.properties, fc: fc?.properties, alerts: alerts?.features.map(f => f.properties).filter(p => p.status === "Actual" && p.messageType !== "Cancel" && Date.parse(p.ends || p.expires) > now()), wwa, topo, spc, ero, fire, miss };
+}
+
+// ---------- turn the data into days, hazards and sentences
+function build(d) {
+  const tz = d.pt.timeZone, start = Math.floor(now() / 36e5) * 36e5;
+  const ymd = t => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+  const today = ymd(now()), noon = i => Date.parse(today + "T12:00:00Z") + i * 864e5, days = [...Array(7)].map((_, i) => ({ date: new Date(noon(i)).toISOString().slice(0, 10), t: noon(i) }));
+  const wd = (i, w = "long") => new Date(days[i].t).toLocaleDateString("en-US", { weekday: w, timeZone: "UTC" });
+  const name = i => i === 0 ? "today" : i === 1 ? "tomorrow" : wd(i);
+  const time = t => { const x = new Date(t), h = x.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).replace(":00", ""), i = days.findIndex(y => y.date === ymd(t)); return `${h} ${i === 0 ? "today" : i > 0 ? wd(i) : x.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}`; };
+  const N = 192, g = d.grid || {}, H = { temp: hourly(g.temperature, start, N), gust: hourly(g.windGust, start, N), rain: hourly(g.quantitativePrecipitation, start, N, true), snow: hourly(g.snowfallAmount, start, N, true), ice: hourly(g.iceAccumulation, start, N, true) };
+  const dayOf = [...Array(N)].map((_, i) => ymd(start + i * 36e5));
+  days.forEach(x => { const pick = k => H[k].filter((v, i) => dayOf[i] === x.date && v != null), sum = a => a.reduce((s, v) => s + v, 0), T = pick("temp"), G = pick("gust");
+    Object.assign(x, { high: T.length ? Math.max(...T) : null, low: T.length ? Math.min(...T) : null, gust: G.length ? Math.max(...G) : null, rain: sum(pick("rain")), snow: sum(pick("snow")), ice: sum(pick("ice")) }); });
+  const cells = Object.fromEntries(Object.keys(HZ).map(k => [k, Array(7).fill(null)]));
+  const put = (k, i, lv, label) => { if (i >= 0 && i < 7 && (!cells[k][i] || lv > cells[k][i].lv)) cells[k][i] = { lv, label }; };
+  const idx = s => days.findIndex(x => x.date === s), dash = s => s && String(s).length >= 8 ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6, 8)}` : null;
+  const A = j => (j?.features || []).map(f => f.attributes || f.properties || {});
+  d.spc.forEach((j, i) => A(j).forEach(p => {
+    if (i < 3) { const c = SPC_CAT[(p.label || "").toUpperCase()], s = dash(p.valid); if (c) put("severe", s ? idx(s) : i, ...c); }
+    else if (+p.dn >= 15) { const m = /_(\d{8})_/.exec(p.idp_source || ""); let k = i; if (m) { const b = idx(dash(m[1])); k = b < 0 ? Math.round((Date.parse(dash(m[1])) - Date.parse(today)) / 864e5) + i : b + i; } put("severe", k, +p.dn >= 30 ? 3 : 2, `${p.dn}% chance`); }
+  }));
+  d.ero.forEach((j, i) => A(j).forEach(p => { const c = ERO_CAT.find(([re]) => re.test(p.outlook || "")), m = /(\d{2})\/(\d{2})\/(\d{2})/.exec(p.valid_time || ""); if (c) put("flood", m ? idx(`20${m[3]}-${m[1]}-${m[2]}`) : i, c[1], c[2]); }));
+  d.fire.forEach((j, i) => A(j).forEach(p => { const dn = +p.dn, s = dash(p.valid), k = s ? idx(s) : i; if (i < 2) { if (dn >= 5) put("fire", k, dn >= 10 ? 3 : dn >= 8 ? 2 : 1, dn >= 10 ? "Extreme" : dn >= 8 ? "Critical" : "Elevated"); } else if (dn >= 40) put("fire", k, dn >= 70 ? 3 : 2, `${dn}% chance`); }));
+  days.forEach((x, i) => {
+    if (x.rain >= 1 && x.snow < 1) put("flood", i, x.rain >= 2 ? 2 : 1, `${x.rain.toFixed(1)} in rain`);
+    if (x.snow >= 2) put("winter", i, x.snow >= 6 ? 2 : 1, `${x.snow.toFixed(0)} in snow`);
+    if (x.ice >= .01) put("winter", i, x.ice >= .25 ? 3 : x.ice >= .1 ? 2 : 1, x.ice >= .1 ? `${x.ice.toFixed(1)} in ice` : "Light ice");
+    if (x.gust >= 35) put("wind", i, x.gust >= 60 ? 3 : x.gust >= 50 ? 2 : 1, `Gusts ${Math.round(x.gust)} mph`);
+    if (x.high != null && x.high >= 100) put("heat", i, x.high >= 105 ? 2 : 1, `High ${Math.round(x.high)}°`);
+    if (x.low != null && x.low <= 10) put("cold", i, x.low <= 0 ? 2 : 1, `Low ${Math.round(x.low)}°`);
+  });
+  const al = (d.alerts || []).map(p => ({ ...p, end: Date.parse(p.ends || p.expires), on: Date.parse(p.onset || p.effective), kind: kind(p.event), lv: alertLevel(p.event) })).sort((a, b) => b.lv - a.lv || a.end - b.end);
+  al.forEach(p => { const a = Math.max(0, idx(ymd(p.on))), b = idx(ymd(p.end - 1)), last = b < 0 ? 6 : b; if (HZ[p.kind] && p.on < noon(7)) for (let i = p.on > now() && idx(ymd(p.on)) < 0 ? 7 : a; i <= last; i++) if (!cells[p.kind][i] || p.lv >= cells[p.kind][i].lv) cells[p.kind][i] = { lv: p.lv, label: p.event }; });
+
+  // headline and summary
+  const flat = Object.entries(cells).flatMap(([k, r]) => r.map((c, i) => c && { k, i, ...c })).filter(Boolean).sort((a, b) => b.lv - a.lv || a.i - b.i), cap = s => s[0].toUpperCase() + s.slice(1);
+  let head, S = [];
+  if (al.length) head = `${al[0].event} ${al[0].on > now() ? "from " + time(al[0].on) : "until " + time(al[0].end)}`;
+  else if (flat.length) head = `${HZ[flat[0].k]} possible ${name(flat[0].i)}`;
+  else head = d.alerts && !d.miss.length ? `No significant hazards through ${wd(6)}` : "Hazard check incomplete";
+  if (!d.alerts) S.push("<span class=warn>NWS alerts could not be loaded, so check weather.gov for watches and warnings.</span>");
+  if (al.length > 1) S.push(`Also in effect: ${[...new Set(al.slice(1).map(p => p.event))].map(esc).join(", ")}.`);
+  const tot = k => days.slice(0, 4).reduce((s, x) => s + x[k], 0), top = k => days.slice(0, 4).reduce((m, x, i) => x[k] > days[m][k] ? i : m, 0);
+  const lastRain = H.rain.reduce((m, v, i) => v != null && i < 96 ? i : m, -1), thru = lastRain >= 0 ? time(start + (lastRain + 1) * 36e5) : "";
+  const R = H.rain.slice(0, 96).reduce((s, v) => s + (v || 0), 0), Sn = H.snow.slice(0, 96).reduce((s, v) => s + (v || 0), 0);
+  if (Sn >= .5) S.push(`About <b>${Sn.toFixed(Sn < 3 ? 1 : 0)} inches of snow</b> is forecast through ${thru}, most of it ${name(top("snow"))}.`);
+  else if (R >= .1) S.push(`About <b>${R.toFixed(1)} inches of rain</b> is forecast through ${thru}, heaviest ${name(top("rain"))}.`);
+  const out1 = ["flood", "severe", "fire"].map(k => { const r = (k === "flood" ? d.ero : k === "severe" ? d.spc : d.fire), c = []; if (k === "fire") return null;
+      r.forEach((j, i) => A(j).forEach(p => { const m = k === "flood" ? ERO_CAT.find(([re]) => re.test(p.outlook || "")) : SPC_CAT[(p.label || "").toUpperCase()]; if (!m) return; const v = /(\d{2})\/(\d{2})\/(\d{2})/.exec(p.valid_time || ""), s = k === "flood" ? (v ? `20${v[3]}-${v[1]}-${v[2]}` : null) : dash(p.valid), q = s ? idx(s) : i; if (q >= 0) c.push({ lv: k === "flood" ? m[1] : m[0], label: k === "flood" ? m[2] : m[1], i: q }); }));
+      const b = c.sort((x, y) => y.lv - x.lv || x.i - y.i)[0]; return b ? `NOAA rates the ${k === "flood" ? "flash flood" : "severe storm"} threat here a <b>${b.label.toLowerCase()}</b> ${name(b.i)}.` : null; }).filter(Boolean);
+  S.push(...out1);
+  const gi = days.reduce((m, x, i) => (x.gust ?? 0) > (days[m].gust ?? 0) ? i : m, 0); if (days[gi].gust >= 35) S.push(`Wind gusts could reach <b>${Math.round(days[gi].gust)} mph</b> ${name(gi)}.`);
+  const li = days.reduce((m, x, i) => (x.low ?? 99) < (days[m].low ?? 99) ? i : m, 0); if (days[li].low <= 32) S.push(`The coldest temperature this week is near <b>${Math.round(days[li].low)}°F</b> ${name(li)}.`);
+  const T3 = H.temp.slice(0, 72).filter(v => v != null), G3 = H.gust.slice(0, 72).filter(v => v != null);
+  const facts = []; if (lastRain >= 0) facts.push([Sn >= .5 ? `${Sn.toFixed(1)} in` : `${R.toFixed(1)} in`, `${Sn >= .5 ? "snow" : "rain"} through ${thru}`]);
+  if (T3.length) facts.push([`${Math.round(Math.min(...T3))}–${Math.round(Math.max(...T3))}°F`, "temperature range, 3 days"]); if (G3.length) facts.push([`${Math.round(Math.max(...G3))} mph`, "peak gust, 3 days"]);
+  return { tz, start, days, wd, time, H, cells, al, head, S, facts, gridOK: !!d.grid };
+}
+
+// ---------- drawing
+function drawMap(d) {
+  const W = 560, Ht = 430, k = W / 5, c = Math.cos(d.lat * Math.PI / 180), s = k / c * c * 1.0, X = l => W / 2 + (l - d.lon) * s, Y = l => Ht / 2 - (l - d.lat) * s / c;
+  const seen = [], near = r => { let a = 1e9, b = -1e9, e = 1e9, f = -1e9; for (const [x, y] of r) { if (x < a) a = x; if (x > b) b = x; if (y < e) e = y; if (y > f) f = y; } return b > d.lon - 2.6 && a < d.lon + 2.6 && f > d.lat - 1.8 && e < d.lat + 1.8; };
+  const path = g => (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []).filter(p => near(p[0])).flatMap(p => p.map(r => "M" + r.map(([x, y]) => X(x).toFixed(1) + "," + Y(y).toFixed(1)).join("L") + "Z")).join("");
+  let o = `<title>Map of alert areas around this location</title><rect width="${W}" height="${Ht}" fill="#dcebf3"/>`, st = "", co = "";
+  if (d.topo) {
+    for (const f of topojson.feature(d.topo, d.topo.objects.states).features) { const p = path(f.geometry); if (p) st += p; }
+    for (const f of topojson.feature(d.topo, d.topo.objects.counties).features) co += path(f.geometry);
+    o += `<path d="${st}" fill="#f7f8f9" fill-rule="evenodd"/>`;
+  }
+  const shown = (d.wwa?.features || []).filter(f => f.geometry && path(f.geometry)).map(f => ({ e: f.properties.prod_type, p: path(f.geometry) })).sort((a, b) => alertLevel(a.e) - alertLevel(b.e) || b.p.length - a.p.length);
+  const base = {}; for (const { e, p } of shown) { const col = COLOR[kind(e)]; const strong = /warning/i.test(e); if (!seen.includes(e)) seen.push(e); base[e] = [col, strong]; o += `<path d="${p}" fill="${col}" fill-opacity="${strong ? .7 : .33}" stroke="${col}" stroke-width="${strong ? 1.2 : 0}" fill-rule="evenodd"/>`; }
+  o += `<path d="${co}" fill="none" stroke="#8795a6" stroke-width=".6"/><path d="${st}" fill="none" stroke="#2f3e50" stroke-width="1.6"/>`;
+  const halo = 'paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"', cx = W / 2, cy = Ht / 2;
+  for (const [n, la, lo] of CITIES) { const x = X(lo), y = Y(la); if (x < 40 || x > W - 40 || y < 14 || y > Ht - 14 || Math.hypot(x - cx, (y - cy) * 2.4) < 62) continue; o += `<circle cx="${x}" cy="${y}" r="3" fill="#1f2d3d"/><text x="${x}" y="${y - 7}" font-size="14" text-anchor="middle" fill="#1f2d3d" ${halo}>${esc(n)}</text>`; }
+  o += `<circle cx="${cx}" cy="${cy}" r="9" fill="#fff" stroke="#0d4280" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="3" fill="#0d4280"/><text x="${cx}" y="${cy - 17}" font-size="18" font-weight="bold" text-anchor="middle" fill="#0d4280" ${halo}>${esc(d.short)}</text>`;
+  $("map").innerHTML = o;
+  $("key").innerHTML = d.wwa ? seen.reverse().slice(0, 7).map(e => `<span><i style="background:${base[e][0]};opacity:${base[e][1] ? .8 : .45}"></i>${esc(e)}</span>`).join("") || "No alerts in this area" : "<span class=warn>Alert areas could not be loaded for the map.</span>";
+}
+function drawCharts(b) {
+  const box = $("charts"), n = 72, defs = [["Temperature (°F)", "temp", "#c8431d"], [b.H.snow.slice(0, n).some(v => v > .05) ? "Snow each 6 hours (inches)" : "Rain each 6 hours (inches)", b.H.snow.slice(0, n).some(v => v > .05) ? "snow" : "rain", "#1f8fcf"], ["Wind gusts (mph)", "gust", "#7a5a2b"]];
+  box.innerHTML = b.gridOK ? defs.map(([t], i) => `<h3>${t}</h3><svg id="c${i}" role="img" aria-label="${t}, next 72 hours"></svg>`).join("") : "<p class=warn>The NWS hourly forecast could not be loaded.</p>"; if (!b.gridOK) return;
+  const lh = i => +new Date(b.start + i * 36e5).toLocaleTimeString("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: b.tz }).slice(0, 2);
+  defs.forEach(([, key, col], c) => {
+    const el = $("c" + c), W = el.clientWidth || 700, L = 36, R = 10, T = 20, B = 118, x = i => L + (W - L - R) * i / n, v = b.H[key].slice(0, n + 1); el.setAttribute("viewBox", `0 0 ${W} 150`);
+    let o = "", bars = key === "rain" || key === "snow", lo = 0, hi, y;
+    const six = []; if (bars) for (let i = 0; i < n; i += 6) { const a = v.slice(i, i + 6).filter(q => q != null); six.push(a.length ? a.reduce((s, q) => s + q, 0) : null); }
+    const all = (bars ? six : v).filter(q => q != null); if (!all.length) { el.innerHTML = `<text x="${L}" y="60" font-size="14" fill="#5a6b80">Not available</text>`; return; }
+    if (key === "temp") { lo = Math.floor((Math.min(...all) - 4) / 10) * 10; hi = Math.ceil((Math.max(...all) + 4) / 10) * 10; } else hi = bars ? Math.max(.5, Math.max(...all) * 1.2) : Math.max(30, Math.ceil(Math.max(...all) / 10) * 10 + 5);
+    y = q => B - (B - T) * (q - lo) / (hi - lo);
+    for (let i = 0; i <= n; i++) { const h = lh(i); if (h === 0) o += `<line x1="${x(i)}" x2="${x(i)}" y1="6" y2="146" stroke="#b9c5d2"/>`; if (h === 12 && x(i) > L + 34 && x(i) < W - 34) o += `<text x="${x(i)}" y="144" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2d3d">${new Date(b.start + i * 36e5).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: b.tz })}</text>`; }
+    for (const q of key === "temp" ? [lo, (lo + hi) / 2, hi] : bars ? [0] : [0, 20, 40, 60].filter(q => q <= hi)) o += `<line x1="${L}" x2="${W - R}" y1="${y(q)}" y2="${y(q)}" stroke="#e3e9ef"/><text x="${L - 6}" y="${y(q) + 4}" font-size="13" text-anchor="end" fill="#5a6b80">${q}</text>`;
+    if (key === "temp" && lo < 32 && hi > 32) o += `<line x1="${L}" x2="${W - R}" y1="${y(32)}" y2="${y(32)}" stroke="#1f6fd1" stroke-dasharray="5 4"/>`;
+    if (key === "gust" && hi > 35) o += `<line x1="${L}" x2="${W - R}" y1="${y(35)}" y2="${y(35)}" stroke="#e2382d" stroke-dasharray="5 4"/>`;
+    if (bars) six.forEach((q, i) => { if (q == null) return; const a = x(i * 6) + 2, w = x(6) - x(0) - 4; o += `<rect x="${a}" y="${y(q)}" width="${w}" height="${B - y(q)}" fill="${col}"/>`; if (q >= .05 && w > 24) o += `<text x="${a + w / 2}" y="${y(q) - 5}" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2d3d">${q.toFixed(q < 10 ? 1 : 0)}</text>`; });
+    else { let p = "", pen = false; v.forEach((q, i) => { if (q == null) { pen = false; return; } p += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(q).toFixed(1)}`; pen = true; }); o += `<path d="${p}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`;
+      const mx = v.indexOf(Math.max(...all)), mn = v.indexOf(Math.min(...all)); for (const [i, dy] of key === "temp" ? [[mx, -8], [mn, 18]] : [[mx, -8]]) o += `<circle cx="${x(i)}" cy="${y(v[i])}" r="4" fill="${col}"/><text x="${Math.min(W - 22, Math.max(L + 14, x(i)))}" y="${y(v[i]) + dy}" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2d3d" paint-order="stroke" stroke="#fff" stroke-width="4">${Math.round(v[i])}</text>`; }
+    el.innerHTML = o;
+  });
+}
+const part = (t, w) => { const m = new RegExp(`\\* ${w}\\.\\.\\.([\\s\\S]*?)(?=\\n\\s*\\n\\* |$)`).exec(t || ""); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
+let last = null;
+function show(d) {
+  const b = build(d); last = b; $("out").hidden = false;
+  $("place").textContent = d.label; $("head").textContent = b.head; $("sum").innerHTML = b.S.map(s => `<p>${s}</p>`).join("");
+  $("facts").innerHTML = b.facts.map(([v, t]) => `<div><b>${esc(v)}</b>${esc(t)}</div>`).join("");
+  $("when").textContent = new Date(now()).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: b.tz, timeZoneName: "short" });
+  $("alerts").innerHTML = !d.alerts ? "<p class=warn>NWS alerts could not be loaded. Check weather.gov.</p>" : b.al.map(p => { const what = part(p.description, "WHAT") || (p.headline || ""), imp = part(p.description, "IMPACTS"), ins = (p.instruction || "").replace(/\s+/g, " ").trim();
+    return `<div class="alert"><h3><span class="tag l${p.lv}">${["", "Low", "Moderate", "High", "Extreme"][p.lv]}</span>${esc(p.event)}</h3><div class="w">${p.on > now() ? "Starts " + esc(b.time(p.on)) + ", ends " : "Until "}${esc(b.time(p.end))} · ${esc(p.senderName)}</div><p>${esc(what)}</p>${imp ? `<p><b>Impacts:</b> ${esc(imp)}</p>` : ""}${ins ? `<p><b>What to do:</b> ${esc(ins)}</p>` : ""}</div>`; }).join("") || "<p>No NWS watches, warnings or advisories are in effect for this location.</p>";
+  const rows = Object.keys(HZ).filter(k => k !== "tropical" && k !== "heat" && k !== "fire" && k !== "cold" || b.cells[k].some(Boolean));
+  $("grid").innerHTML = `<tr><th></th>${b.days.map((x, i) => `<th>${i ? b.wd(i, "short") : "Today"}<br>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</th>`).join("")}</tr>` + rows.map(k => `<tr><th scope="row">${HZ[k]}</th>${b.cells[k].map(c => c ? `<td class="l${c.lv}">${esc(c.label)}</td>` : "<td></td>").join("")}</tr>`).join("");
+  $("txt").innerHTML = d.fc ? d.fc.periods.slice(0, 3).map(p => `<div><h3>${esc(p.name)}</h3><p>${esc(p.detailedForecast || p.shortForecast)}</p></div>`).join("") : "<p class=warn>The NWS text forecast could not be loaded.</p>";
+  $("foot").innerHTML = `${d.miss.length ? `<p class="warn">Could not be loaded: ${d.miss.map(esc).join(", ")}. Hazards from those sources may be missing.</p>` : ""}Sources: National Weather Service forecasts and alerts, NOAA Storm Prediction Center, NOAA Weather Prediction Center. Rain and snow amounts are issued only about 3 days ahead. Low, Moderate, High and Extreme are Blue Water Outlook levels based on these products. Follow official NWS warnings for safety decisions.`;
+  drawMap(d); drawCharts(b); $("save").hidden = !!SNAP;
+}
+async function go(lat, lon, label) {
+  say("Loading your local hazards…");
+  try {
+    const d = await load(lat, lon), r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); d.short = d.label.split(",")[0]; show(d);
+    say(SNAP ? SNAP.note : "");
+  } catch (e) { console.error(e); $("out").hidden = true; $("save").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
+}
+async function search(q) {
+  if (!q.trim()) return; say("Finding that place…"); let g;
+  try { g = await geocode(q); } catch (e) { $("out").hidden = true; $("save").hidden = true; return say('Place not found. Try a 5-digit ZIP code or "City, ST".', true); }
+  if (!SNAP) try { history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim())); } catch (e) {}
+  await go(g.lat, g.lon, g.label);
+}
+$("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
+$("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
+  navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000 }); });
+$("save").addEventListener("click", async () => { try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } });
+addEventListener("resize", () => last && drawCharts(last));
+if (SNAP) { $("q").value = SNAP.q; for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
+else { const q = new URLSearchParams(location.search).get("q"); if (q) { $("q").value = q; search(q); } }
+}
+</script>
+</body>
+</html>
