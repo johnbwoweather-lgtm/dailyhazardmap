@@ -29,13 +29,13 @@ const SOURCES = {
 const ALERT_GROUPS = {
   tropical: ["Hurricane Warning", "Storm Surge Warning", "Hurricane Watch", "Tropical Storm Warning", "Storm Surge Watch", "Tropical Storm Watch"],
   severe: ["Tornado Watch", "Severe Thunderstorm Watch"],
-  flood: ["Flash Flood Warning", "Flood Warning", "Flood Watch"],
+  flood: ["Flood Warning", "Flood Watch"],                 // named in the card only; the map shows the WPC areas (no county shapes, no Flash Flood Warnings)
   winter: ["Blizzard Warning", "Ice Storm Warning", "Winter Storm Warning", "Lake Effect Snow Warning", "Winter Storm Watch", "Winter Weather Advisory"],
   cold: ["Extreme Cold Warning", "Extreme Cold Watch", "Cold Weather Advisory"],
   heat: ["Extreme Heat Warning", "Excessive Heat Warning", "Extreme Heat Watch", "Heat Advisory"],
   wind: ["Extreme Wind Warning", "High Wind Warning", "High Wind Watch", "Wind Advisory"],
   fire: ["Red Flag Warning", "Fire Weather Watch"],
-  coastal: ["Coastal Flood Warning", "High Surf Warning", "Coastal Flood Advisory", "High Surf Advisory"],
+  coastal: ["Coastal Flood Warning", "High Surf Warning", "High Surf Advisory"]          // Coastal Flood Advisories are left out on purpose,
 };
 const ALL_ALERTS = Object.values(ALERT_GROUPS).flat();
 
@@ -141,23 +141,23 @@ function build(data) {
   if (ero.length || floodAlert) {
     const best = ero.reduce((m, f) => Math.max(m, ERO_RANK(f.properties.outlook)), 0);
     let text = best ? `${ERO_TEXT[best]}` : "";
-    if (floodAlert) text += `${text ? " " : ""}${plural(floodAlert.type)} in effect.`;
+    const inEffect = ALERT_GROUPS.flood.filter(t => byType(t).length).map(plural).join(" and ");
+    if (floodAlert) text += `${text ? " " : ""}${inEffect} in effect for ${listStates(statesOf(groupFeats("flood"), 0.02), 12)}.`;
     const fFeats = groupFeats("flood");
     const fTag = best ? ero.filter(f => ERO_RANK(f.properties.outlook) === best) : floodAlert.feats;
     const major = best >= 3 ? { src: "WPC", name: ERO_NAME[best], what: "excessive rainfall", states: statesOf(fTag, 0.1) } : null;
-    impacts.push({ key: "flood", major, title: "Heavy Rain and Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf([...ero, ...fFeats]), text, tagFeats: fTag });
+    impacts.push({ key: "flood", major, title: "Heavy Rain and Flooding", level: best ? `${ERO_NAME[best]} risk` : floodAlert.type, states: statesOf(ero.length ? ero : fFeats), text, tagFeats: fTag });
     for (const f of ero.slice().sort((a, b) => ERO_RANK(a.properties.outlook) - ERO_RANK(b.properties.outlook))) {
       const st = CAT_STYLE[[0, 1, 2, 4, 5][ERO_RANK(f.properties.outlook)]];
       layers.push({ key: "flood", feats: [f], fill: st.fill, stroke: st.line, name: st.name, opacity: 0.85 });
     }
-    if (fFeats.length) layers.push({ key: "flood", feats: fFeats, outline: true, stroke: "#0b6e2f", name: "Flood watch/warning" });
   } else if (data.ero) quiet.push("flash flooding");
 
   // Alert-only categories
   const simple = [
     ["heat", "Dangerous heat", t => /Extreme|Excessive/.test(t) ? "Dangerous heat. Limit outdoor activity and stay hydrated." : "Hot conditions. Take breaks and drink water."],
     ["wind", "Strong winds", t => /High|Extreme/.test(t) ? "Damaging winds possible. Secure loose objects; travel may be difficult for high-profile vehicles." : "Gusty winds. Secure loose objects."],
-    ["coastal", "Coastal flooding & high surf", t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected." : "Minor coastal flooding or rough surf possible."],
+    ["coastal", "Coastal flooding & high surf", t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected." : "Rough surf and dangerous currents possible."],
   ];
   // Winter weather: winter storm warnings, watches and advisories plus cold wind chill alerts, in one box
   {
