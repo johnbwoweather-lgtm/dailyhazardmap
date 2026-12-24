@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Local Hazards</title>
-<meta name="claude:search" content="Local weather hazards page for one U.S. place: active National Weather Service alerts, a map with the alert areas, a seven-day hazard grid colored by risk level, and charts of temperature, rain and wind for the next three days.">
+<meta name="claude:search" content="Local weather hazards page for one U.S. place: active National Weather Service alerts, a map with the alert areas, a seven-day hazard grid colored by risk level, a 7-day forecast with weather icons and full text, and charts of temperature, rain and wind for the next three days.">
 <style>
 :root{color-scheme:light;--navy:#0d4280;--teal:#009fbf;--ink:#1f2d3d;--muted:#5a6b80;--rule:#d6dee8;--l1:#ffe27a;--l2:#ffa63d;--l3:#e2382d;--l4:#8e2a9b}
 *{box-sizing:border-box;min-width:0}
@@ -36,7 +36,14 @@ th{font-size:14px;font-weight:bold;text-align:center;padding:4px 2px}th:first-ch
 @media(max-width:600px){table{min-width:610px}th:first-child{width:96px}}
 .l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3);color:#fff}.l4{background:var(--l4);color:#fff}
 .charts svg{display:block;width:100%;height:150px}.charts h3{font-size:15px;margin:14px 0 2px}
-.txt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}@media(max-width:760px){.txt{grid-template-columns:minmax(0,1fr);gap:10px}}.txt h3{font-size:16px;margin-bottom:4px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}@media(max-width:760px){.week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.day{border:1px solid var(--rule);border-radius:8px;text-align:center;padding:10px 6px;font-size:14px;line-height:1.3}.day b{display:block;font-size:15px;color:var(--navy)}.day svg{width:72px;height:62px;display:block;margin:4px auto}
+.day .hi{font-size:23px;font-weight:bold}.day .lo{color:var(--muted);margin-bottom:6px}.day .pop{color:#0b6aa8;font-weight:bold;margin-top:5px}
+.txt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 30px}@media(max-width:760px){.txt{grid-template-columns:minmax(0,1fr)}}.txt h3{font-size:16px;margin-bottom:3px}.txt p{font-size:15px;line-height:1.5;margin-bottom:5px}
+@page{size:letter;margin:.5in}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{font-size:13px}.wrap{padding:0;max-width:none}form,#status{display:none!important}.lead{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)!important;gap:18px}h1{font-size:28px}h2{font-size:18px;margin:18px 0 7px;break-after:avoid}.facts b{font-size:20px}.facts{gap:8px 16px}.facts div,.key{font-size:12px}
+.alert,.day,.txt>div,.charts svg,tr,section{break-inside:avoid}.charts h3{break-after:avoid}table{min-width:0!important}td{height:36px;font-size:11px}th{font-size:12px}th:first-child{width:104px}.scroll{overflow:visible}.charts svg{height:auto}
+.week{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:5px}.day{font-size:11.5px;padding:7px 3px}.day b{font-size:13px}.day svg{width:56px;height:48px}.day .hi{font-size:19px}.txt{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 22px}.txt p{font-size:12px}.txt h3{font-size:14px}.foot{font-size:11px;margin-top:12px}}
 .foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:24px;padding-top:10px}.warn{color:#a01212;font-weight:bold}
 svg text{font-family:Inter,Arial,sans-serif}
 </style>
@@ -48,6 +55,7 @@ svg text{font-family:Inter,Arial,sans-serif}
     <button>Show my hazards</button>
     <button type="button" class="alt" id="geo">Use my location</button>
     <button type="button" class="alt" id="save" hidden>Save image</button>
+    <button type="button" class="alt" id="pdf" hidden>Save as PDF</button>
   </form>
   <div id="status" role="status">Enter a U.S. ZIP code or city, or use your location.</div>
   <main id="out" hidden>
@@ -62,7 +70,8 @@ svg text{font-family:Inter,Arial,sans-serif}
     <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>None indicated</span></div>
     <h2>The next 3 days, hour by hour</h2>
     <div class="charts" id="charts"></div>
-    <h2>What to expect</h2><div class="txt" id="txt"></div>
+    <section><h2>7-day forecast</h2><div class="week" id="week"></div></section>
+    <h2>Detailed forecast</h2><div class="txt" id="txt"></div>
     <div class="foot" id="foot"></div>
   </main>
 </div>
@@ -247,6 +256,26 @@ function drawCharts(b) {
     el.innerHTML = o;
   });
 }
+// Weather icons, drawn here and chosen from the NWS icon code for each period
+const SUN = '<circle cx="36" cy="30" r="13" fill="#ffb81c"/><path d="M36 6v7M36 47v7M12 30h7M53 30h7M19 13l5 5M48 42l5 5M53 13l-5 5M24 42l-5 5" stroke="#ffb81c" stroke-width="3.5" stroke-linecap="round"/>',
+  MOON = '<path d="M44 44A18 18 0 1 1 36 11a15 15 0 0 0 8 33z" fill="#8fa3c4"/>', small = x => `<g transform="translate(20 -5) scale(.72)">${x}</g>`,
+  cloud = (c, y = 0) => `<path transform="translate(0 ${y})" d="M20 44a11 11 0 0 1 0-22 15 15 0 0 1 28-4 13 13 0 0 1 4 26z" fill="${c}"/>`,
+  drops = '<path d="M24 45l-4 11M36 45l-4 11M48 45l-4 11" stroke="#1f8fcf" stroke-width="3.5" stroke-linecap="round"/>', bolt = '<path d="M38 38l-9 13h7l-4 11 13-15h-7l4-9z" fill="#ffb81c" stroke="#b87a00"/>',
+  flake = (x, y) => `<path d="M${x - 5} ${y}h10M${x - 2.5} ${y - 4.5}l5 9M${x + 2.5} ${y - 4.5}l-5 9" stroke="#2f7fd6" stroke-width="2.2" stroke-linecap="round"/>`, flakes = flake(22, 52) + flake(36, 56) + flake(50, 52);
+function icon(url, alt) {
+  const night = /\/night\//.test(url), sky = night ? MOON : SUN, codes = (url || "").split("?")[0].split("/").slice(6).map(c => c.split(",")[0]), has = re => codes.some(c => re.test(c)), wind = has(/^wind/) ? '<path d="M6 50h34a5 5 0 1 0-5-6M12 57h40" fill="none" stroke="#7a8da3" stroke-width="3" stroke-linecap="round"/>' : "";
+  const g = has(/tornado|hurricane|tropical|tsra/) ? cloud("#6b7c90", -8) + '<g transform="translate(0 -9)">' + drops + "</g>" + bolt
+    : has(/fzra|sleet|rain_snow|snow_fzra/) ? cloud("#8c9bad", -7) + '<path d="M24 41l-4 11M46 41l-4 11" stroke="#1f8fcf" stroke-width="3.5" stroke-linecap="round"/>' + flake(35, 50)
+    : has(/snow|blizzard/) ? cloud("#a9b8c8", -7) + flakes : has(/rain/) ? (has(/showers_hi/) ? small(sky) : "") + cloud("#8c9bad", -5) + drops
+    : has(/fog|haze|smoke|dust/) ? cloud("#b9c5d2", -10) + '<path d="M12 42h48M18 49h40M12 56h44" stroke="#8c9bad" stroke-width="3.5" stroke-linecap="round"/>'
+    : has(/ovc/) ? cloud("#8c9bad") + wind : has(/bkn/) ? small(sky) + cloud("#a9b8c8", 2) + wind : has(/sct/) ? sky + `<g transform="translate(22 20) scale(.72)">${cloud("#b9c5d2")}</g>` + wind : has(/few/) ? sky + `<g transform="translate(32 28) scale(.5)">${cloud("#b9c5d2")}</g>` + wind : sky + wind;
+  return `<svg viewBox="0 0 72 62" role="img" aria-label="${esc(alt)}">${g}</svg>`;
+}
+function week(periods) {                                    // pair each day with its night
+  const out = [];
+  for (let i = 0; i < periods.length && out.length < 7; i++) { const p = periods[i], n = p.isDaytime && periods[i + 1] && !periods[i + 1].isDaytime ? periods[++i] : null; out.push({ p, n }); }
+  return out;
+}
 const part = (t, w) => { const m = new RegExp(`\\* ${w}\\.\\.\\.([\\s\\S]*?)(?=\\n\\s*\\n\\* |$)`).exec(t || ""); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
 let last = null;
 function show(d) {
@@ -258,20 +287,22 @@ function show(d) {
     return `<div class="alert"><h3><span class="tag l${p.lv}">${["", "Low", "Moderate", "High", "Extreme"][p.lv]}</span>${esc(p.event)}</h3><div class="w">${p.on > now() ? "Starts " + esc(b.time(p.on)) + ", ends " : "Until "}${esc(b.time(p.end))} · Issued ${esc(b.time(Date.parse(p.sent)))} by ${esc(p.senderName)}</div><p>${esc(what)}</p>${imp ? `<p><b>Impacts:</b> ${esc(imp)}</p>` : ""}${more ? `<p><b>Forecaster details:</b> ${esc(more)}</p>` : ""}${ins ? `<p><b>What to do:</b> ${esc(ins)}</p>` : ""}${p.kind === "flood" ? "<p>The rain total on this page comes from the NWS hourly forecast, which can be lower than the amounts in the alert. Plan for the higher amount. Flooding can also result from rain that has already fallen.</p>" : ""}</div>`; }).join("") || "<p>No NWS watches, warnings or advisories are in effect for this location.</p>";
   const rows = Object.keys(HZ).filter(k => k !== "tropical" && k !== "heat" && k !== "fire" && k !== "cold" || b.cells[k].some(Boolean));
   $("grid").innerHTML = `<tr><th></th>${b.days.map((x, i) => `<th>${i ? b.wd(i, "short") : "Today"}<br>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</th>`).join("")}</tr>` + rows.map(k => `<tr><th scope="row">${HZ[k]}</th>${b.cells[k].map(c => c ? `<td class="l${c.lv}">${esc(c.label)}</td>` : "<td></td>").join("")}</tr>`).join("");
-  $("txt").innerHTML = d.fc ? d.fc.periods.slice(0, 3).map(p => `<div><h3>${esc(p.name)}</h3><p>${esc(p.detailedForecast || p.shortForecast)}</p></div>`).join("") : "<p class=warn>The NWS text forecast could not be loaded.</p>";
+  const W = d.fc ? week(d.fc.periods) : [], pop = x => x?.probabilityOfPrecipitation?.value || 0, bad = "<p class=warn>The NWS forecast could not be loaded.</p>";
+  $("week").innerHTML = W.map(({ p, n }) => `<div class="day"><b>${esc(p.name)}</b>${icon(p.icon, p.shortForecast)}<div class="hi">${p.temperature}°</div><div class="lo">${p.isDaytime ? n ? `Low ${n.temperature}°` : "&nbsp;" : "Overnight low"}</div>${esc(p.shortForecast)}<div class="pop">${Math.max(pop(p), pop(n))}% precip</div></div>`).join("") || bad;
+  $("txt").innerHTML = W.map(({ p, n }) => `<div><h3>${esc(p.name)}</h3><p>${esc(p.detailedForecast || p.shortForecast)}</p>${n ? `<p><b>Night:</b> ${esc(n.detailedForecast || n.shortForecast)}</p>` : ""}</div>`).join("") || bad;
   $("foot").innerHTML = `${d.miss.length ? `<p class="warn">Could not be loaded: ${d.miss.map(esc).join(", ")}. Hazards from those sources may be missing.</p>` : ""}Sources: National Weather Service forecasts and alerts, NOAA Storm Prediction Center, NOAA Weather Prediction Center. Low, Moderate, High and Extreme are Blue Water Outlook levels based on these products. Follow official NWS warnings for safety decisions.`;
-  drawMap(d); drawCharts(b); $("save").hidden = !!SNAP;
+  drawMap(d); drawCharts(b); $("save").hidden = $("pdf").hidden = !!SNAP;
 }
 async function go(lat, lon, label) {
   say("Loading your local hazards…");
   try {
     const d = await load(lat, lon), r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); d.short = d.label.split(",")[0]; show(d);
     say(SNAP ? SNAP.note : "");
-  } catch (e) { console.error(e); $("out").hidden = true; $("save").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
+  } catch (e) { console.error(e); $("out").hidden = $("save").hidden = $("pdf").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
 }
 async function search(q) {
   if (!q.trim()) return; say("Finding that place…"); let g;
-  try { g = await geocode(q); } catch (e) { $("out").hidden = true; $("save").hidden = true; return say('Place not found. Try a 5-digit ZIP code or "City, ST".', true); }
+  try { g = await geocode(q); } catch (e) { $("out").hidden = $("save").hidden = $("pdf").hidden = true; return say('Place not found. Try a 5-digit ZIP code or "City, ST".', true); }
   if (!SNAP) try { history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim())); } catch (e) {}
   await go(g.lat, g.lon, g.label);
 }
@@ -279,6 +310,7 @@ $("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value
 $("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
   navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000 }); });
 $("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; drawCharts(last); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; drawCharts(last); });
+$("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 addEventListener("resize", () => last && drawCharts(last));
 if (SNAP) { $("q").value = SNAP.q; for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
 else { const q = new URLSearchParams(location.search).get("q"); if (q) { $("q").value = q; search(q); } }

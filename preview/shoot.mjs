@@ -13,7 +13,7 @@ async function shot(name, q, o = {}) {
   const t = await p.evaluate(() => ({ status: document.getElementById("status").textContent, place: document.getElementById("place").textContent, head: document.getElementById("head").textContent, sum: document.getElementById("sum").innerText, foot: document.getElementById("foot").innerText.slice(0, 200), overflow: document.documentElement.scrollWidth - innerWidth }));
   console.log("==", name, JSON.stringify(t), log.join(" | ").slice(0, 600));
   await p.screenshot({ path: `preview/out/${name}.png`, fullPage: true });
-  if (o.save) { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), p.click("#save")]); await d.saveAs("preview/out/saved-image.png"); fs.writeFileSync("preview/out/data.json", JSON.stringify({ time: Date.now(), q, data })); }
+  if (o.save) { await p.pdf({ path: 'preview/out/cumming.pdf', preferCSSPageSize: true, printBackground: true }); const [d] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), p.click("#save")]); await d.saveAs("preview/out/saved-image.png"); fs.writeFileSync("preview/out/data.json", JSON.stringify({ time: Date.now(), q, data })); }
   await c.close();
 }
 const run = async (...a) => { try { await shot(...a); } catch (e) { console.log("FAILED", a[0], e.message); } };
