@@ -16,16 +16,16 @@ export async function getJSON(name, url, fixtures) {
     const f = path.join(fixtures, `${name}.json`);
     return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : { type: "FeatureCollection", features: [] };
   }
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const res = await fetch(url, { headers: { "User-Agent": "BWO-impacts-map (github actions)" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const j = await res.json();
-      if (j.error) { if (j.error.code >= 400 && j.error.code < 500) { console.warn(`${name}: ${JSON.stringify(j.error)}`); return null; } throw new Error(JSON.stringify(j.error)); }
+      if (j.error) throw new Error(JSON.stringify(j.error)); // NOAA sometimes answers "400 Failed to execute query" for a moment, so try again
       return j;
     } catch (e) {
       console.warn(`${name}: attempt ${attempt} failed: ${e.message}`);
-      await new Promise(r => setTimeout(r, 4000 * attempt));
+      if (attempt < 4) await new Promise(r => setTimeout(r, (+process.env.RETRY_MS || 5000) * attempt));
     }
   }
   console.warn(`${name}: giving up, drawing without it`);
