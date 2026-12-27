@@ -142,7 +142,7 @@ function build(data) {
   // Flooding (WPC ERO + flood alerts)
   const floodAlert = top("flood");
   let ero = [];
-  if (data.ero) ero = clean(data.ero).filter(f => ERO_RANK(f.properties.outlook) > 0); else missing.push("WPC rainfall outlook");
+  if (data.ero) ero = clean(data.ero).filter(f => ERO_RANK(f.properties.outlook) >= 2); /* Slight or higher only: WPC Marginal is left out on purpose */ else missing.push("WPC rainfall outlook");
   if (ero.length || floodAlert) {
     const best = ero.reduce((m, f) => Math.max(m, ERO_RANK(f.properties.outlook)), 0);
     let text = best ? `${ERO_TEXT[best]}` : "";

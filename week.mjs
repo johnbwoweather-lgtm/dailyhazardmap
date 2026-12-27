@@ -42,7 +42,7 @@ const ALERTS = {
   winter: { "Blizzard Warning": [4, "WARN"], "Ice Storm Warning": [4, "WARN"], "Winter Storm Warning": [3, "WARN"], "Lake Effect Snow Warning": [3, "WARN"], "Winter Storm Watch": [2, "WATCH"], "Winter Weather Advisory": [1, "ADV"] },
   cold: { "Extreme Cold Warning": [3, "WARN"], "Extreme Cold Watch": [2, "WATCH"], "Hard Freeze Warning": [2, "FREEZE"], "Freeze Warning": [1, "FREEZE"], "Cold Weather Advisory": [1, "ADV"] },
   heat: { "Extreme Heat Warning": [3, "WARN"], "Excessive Heat Warning": [3, "WARN"], "Extreme Heat Watch": [2, "WATCH"], "Heat Advisory": [1, "ADV"] },
-  wind: { "Extreme Wind Warning": [4, "WARN"], "High Wind Warning": [3, "WARN"], "High Wind Watch": [2, "WATCH"], "Wind Advisory": [1, "ADV"] },
+  wind: { "Extreme Wind Warning": [4, "WARN"], "High Wind Warning": [3, "WARN"] }, // warnings only: High Wind Watches and Wind Advisories are left out on purpose
   fire: { "Red Flag Warning": [2, "RFW"], "Fire Weather Watch": [1, "WATCH"] },
 };
 const ALERT_TYPES = Object.values(ALERTS).flatMap(o => Object.keys(o));
@@ -86,7 +86,7 @@ const WPC_T = {
 };
 
 function events(data) {
-  const ev = [], missing = [];
+  const ev = [], missing = [], low = new Set(); // low = hazards with only a Marginal risk: not shown, but not called "not expected" either
   const push = (hz, idx, level, label, long, f) => { if (idx >= 0 && idx <= 6) ev.push({ hz, idx, level, label, long, f }); };
   const fromYMD = s => s && s.length >= 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : null;
 
@@ -97,6 +97,7 @@ function events(data) {
       const p = f.properties;
       if (i < 3) {
         const c = SPC_CAT[(p.label || "").toUpperCase()]; if (!c) continue;
+        if (c[0] < 2) { low.add("severe"); continue; } // Slight risk or higher only
         const d = fromYMD(p.valid); push("severe", d ? dayIdx(d) : i, c[0], p.label.toUpperCase(), c[1], f);
       } else {
         const pct = +p.dn; if (pct < 15) continue;
@@ -110,6 +111,7 @@ function events(data) {
     if (!fc) { missing.push(`WPC rainfall Day ${i + 1}`); return; }
     for (const f of clean(fc)) {
       const p = f.properties; const c = ERO_CAT.find(([re]) => re.test(p.outlook || "")); if (!c) continue;
+      if (c[1] < 2) { low.add("flood"); continue; } // Slight risk or higher only
       const m = /(\d{2})\/(\d{2})\/(\d{2})/.exec(p.valid_time || ""); const d = m ? `20${m[3]}-${m[1]}-${m[2]}` : null;
       push("flood", d ? dayIdx(d) : i, c[1], c[2], `${c[3]} of flash flooding`, f);
     }
@@ -143,7 +145,7 @@ function events(data) {
     const endRaw = f.properties.ends || f.properties.expiration; const end = endRaw ? ymd(new Date(endRaw)) : on;
     for (let i = Math.max(0, dayIdx(on)); i <= Math.min(6, dayIdx(end)); i++) push(hz, i, lv, lab, t, f);
   }
-  return { ev, missing };
+  return { ev, missing, low };
 }
 
 // ---------------------------------------------------------------- summarize per hazard
@@ -180,21 +182,29 @@ function dayRanges(ix) {
 }
 
 // ---------------------------------------------------------------- draw
-function draw(rows, ev, missing) {
+function draw(rows, ev, missing, low) {
   const W = 1200, MAP_TOP = 96, MAP_H = 610;
   const gp = makeProjection(W, MAP_TOP, MAP_H);
   const op = lv => Math.min(0.55, 0.1 + 0.09 * lv);
 
   // Map: every hazard area for the week, weakest first so the strongest sit on top
   const DRAW = ["wind", "cold", "heat", "fire", "winter", "flood", "severe", "tropical"];
-  const drawn = new Set(); let layers = "";
+  const drawn = new Set(), areas = new Map(); let layers = "";
   const sorted = ev.slice().sort((a, b) => DRAW.indexOf(a.hz) - DRAW.indexOf(b.hz) || a.level - b.level);
   for (const x of sorted) {
     const key = x.hz + "|" + x.level + "|" + JSON.stringify(x.f.geometry.coordinates).length + "|" + geoArea(x.f).toFixed(8);
     if (drawn.has(key)) continue; drawn.add(key); // same shape on several days: draw once
     const d = gp(x.f); if (!d) continue;
     const c = HZ[x.hz].color;
+    if (x.f.properties.prod_type) { // NWS alerts come county by county: collect them so only the outside edge is drawn
+      const k = x.hz + "|" + x.level; if (!areas.has(k)) { areas.set(k, { c, level: x.level, d: "" }); layers += `<!--${k}-->`; }
+      areas.get(k).d += d; continue;
+    }
     layers += `<path d="${d}" fill="${c}" fill-opacity="${op(x.level)}" stroke="${c}" stroke-width="1" stroke-opacity="0.8"/>`;
+  }
+  for (const [k, { c, level, d }] of areas) {
+    const s = op(level) + 0.12, t = "#" + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * s).toString(16).padStart(2, "0")).join("");
+    layers = layers.replace(`<!--${k}-->`, `<g opacity="0.88"><path d="${d}" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="${t}" stroke="${t}" stroke-width="1.3" stroke-linejoin="round"/></g>`);
   }
   // Tags at each hazard's peak area: "SEVERE · TUE"
   const tags = []; let tagSvg = "";
@@ -249,7 +259,7 @@ function draw(rows, ev, missing) {
       ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
     py[col] += h + 14;
   }
-  const quiet = ["severe", "flood", "fire"].filter(h => !rows.some(r => r.hz === h)).map(h => HZ[h].title.toLowerCase());
+  const quiet = ["severe", "flood", "fire"].filter(h => !low.has(h) && !rows.some(r => r.hz === h)).map(h => HZ[h].title.toLowerCase());
   const m = now.getUTCMonth() + 1;
   if ((m >= 10 || m <= 4) && !rows.some(r => r.hz === "winter")) quiet.push("winter weather");
   if (m >= 5 && m <= 9 && !rows.some(r => r.hz === "heat")) quiet.push("hazardous heat");
@@ -290,9 +300,9 @@ ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="7
 const data = await load();
 const allNull = [...data.spc, ...data.ero, ...data.fire, data.wpcp, data.wpct, data.wwa].every(x => !x);
 if (allNull) { console.error("All NOAA sources failed - keeping the previous image."); process.exit(1); }
-const { ev, missing } = events(data);
+const { ev, missing, low } = events(data);
 const rows = summarize(ev);
-const svg = draw(rows, ev, missing);
+const svg = draw(rows, ev, missing, low);
 writeOutputs("docs", "week", svg, { generated: now.toISOString(), days: DAYS, hazards: rows.map(r => ({ hazard: r.hz, days: r.days, peak: { day: r.peak.idx, label: r.peak.long }, states: r.states, cells: r.cells.map(c => c && c.label) })), missing });
 console.log(`Wrote docs/week.png  (${rows.map(r => `${HZ[r.hz].title}: ${r.days}`).join("; ") || "no hazards"})`);
 if (missing.length) console.log(`Missing: ${missing.join(", ")}`);
