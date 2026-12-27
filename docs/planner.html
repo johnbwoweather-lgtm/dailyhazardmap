@@ -324,13 +324,13 @@ $("save").addEventListener("click", async () => { const o = $("out"); o.style.wi
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
 const BWO = [["today", "Today", "impacts.png", "Today's weather impacts"], ["week", "Week ahead", "week.png", "Week ahead weather hazards"], ["d37", "Days 3–7", "days3-7.png", "Days 3–7 hazards outlook"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 hazards outlook"]];
-// Same order as the daily email: sections of NOAA maps, with Days 3–7 and Days 8–14 at the end of Long Range. SPC Days 1–3 are left out because those pictures show Marginal risk.
+// Same order as the daily email: sections of NOAA maps, with Days 3–7 and Days 8–14 at the end of Long Range.
 // Each section: title, accent color, maps [file, title, 1 = half width]
 const NOAA = [
   ["Active Watches, Warnings & Advisories", "#c2410c", [["all_haz.png", "All active NWS hazards"], ["noaad1.png", "Today's weather"], ["noaad2.png", "Tomorrow's weather", 1], ["noaad3.png", "Day 3 weather", 1], ["d13_fill.gif", "Next 3 day precipitation", 1], ["p168i.gif", "Next 7 day precipitation", 1]]],
   ["Winter Weather", "#4f6db8", [["CONUS_Snow.png", "Snowfall forecast", 1], ["CONUS_Ice.png", "Ice accumulation forecast", 1]]],
   ["Long Range Outlook and Hazards", "#0f766e", [["610temp.new.gif", "6–10 day temperature", 1], ["610prcp.new.gif", "6–10 day precipitation", 1], ["814temp.new.gif", "8–14 day temperature", 1], ["814prcp.new.gif", "8–14 day precipitation", 1]], ["d37", "d814"]],
-  ["Severe Storm Outlooks", "#0b5275", [["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8"]]],
+  ["Severe Storm Outlooks", "#0b5275", [["swody1.png", "Day 1 · Today", 1], ["swody2.png", "Day 2 · Tomorrow", 1], ["swody3.png", "Day 3", 1], ["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8", 1]]],
   ["Excessive Rainfall & Flooding", "#1d72b8", [["94ewbg.gif", "Excessive rain · Day 1", 1], ["98ewbg.gif", "Excessive rain · Day 2", 1], ["99ewbg.gif", "Excessive rain · Day 3", 1], ["National_FHO.png", "Significant river flood outlook", 1]]],
   ["Wildfire Risk", "#d97706", [["day1otlk_fire.gif", "Day 1", 1], ["day2otlk_fire.gif", "Day 2", 1]]]];
 const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // where the daily maps are published
