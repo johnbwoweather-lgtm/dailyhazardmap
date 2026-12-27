@@ -7,7 +7,7 @@ import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
 import path from "path";
-import { statesOf, listStates, clean, writeOutputs, getAlertsChecked } from "./lib.mjs";
+import { statesOf, listStates, clean, writeOutputs, getAlertsChecked, boxRows, boxPath } from "./lib.mjs";
 
 const OUT_DIR = "docs";
 const args = process.argv.slice(2);
@@ -33,7 +33,7 @@ const ALERT_GROUPS = {
   winter: ["Blizzard Warning", "Ice Storm Warning", "Winter Storm Warning", "Lake Effect Snow Warning", "Winter Storm Watch", "Winter Weather Advisory"],
   cold: ["Extreme Cold Warning", "Extreme Cold Watch", "Cold Weather Advisory"],
   heat: ["Extreme Heat Warning", "Excessive Heat Warning", "Extreme Heat Watch", "Heat Advisory"],
-  wind: ["Extreme Wind Warning", "High Wind Warning", "High Wind Watch", "Wind Advisory"],
+  wind: ["Extreme Wind Warning", "High Wind Warning"], // warnings only: High Wind Watches and Wind Advisories are left out on purpose
   fire: ["Red Flag Warning", "Fire Weather Watch"],
   coastal: ["Coastal Flood Warning", "High Surf Warning", "High Surf Advisory"]          // Coastal Flood Advisories are left out on purpose,
 };
@@ -281,6 +281,67 @@ function annoSvg(gp, key, [x0, y0, x1, y1]) {
   return out;
 }
 
+// One zoomed map per hazard (same look as the Days 3-7 outlook)
+function hazardBoxes(boxes, y, W, shape) {
+  const GAP = 12, HEAD = 58; let svg = "";
+  for (const row of boxRows(boxes, b => b.key)) {
+    const pw = (W - 40 - GAP * (row.length - 1)) / row.length, PH = boxes.length <= 2 ? 470 : 400;
+    row.forEach((b, k) => {
+      const x = 20 + k * (pw + GAP), feats = b.ls.flatMap(L => L.feats), c = b.it.color || COLORS[b.key];
+      const gp = boxPath(feats, x, y + HEAD, pw, PH - HEAD);
+      // Labels: each alert or risk type once per part of the country, clear of each other
+      const X0 = x + 4, X1 = x + pw - 4, Y0 = y + HEAD + 4, Y1 = y + PH - 42, cands = [];
+      for (const L of b.ls) {
+        const groups = [];
+        for (const f of L.feats.slice().sort((p, q) => gp.area(q) - gp.area(p))) {
+          const t = areaLabel(b.key, f), a = gp.area(f), [cx, cy] = gp.centroid(f); if (!t || !(a > 0) || !isFinite(cx)) continue;
+          const g = groups.find(g => g.t === t && Math.hypot(g.cx - cx, g.cy - cy) < 190), bb = gp.bounds(f);
+          if (g) { g.a += a; g.top = Math.min(g.top, bb[0][1]); g.bot = Math.max(g.bot, bb[1][1]); } else groups.push({ t, a, cx, cy, f, c: L.c, top: bb[0][1], bot: bb[1][1] });
+        }
+        cands.push(...groups);
+      }
+      cands.sort((p, q) => q.a - p.a);
+      const placed = [], count = {}; let labels = "";
+      for (const g of cands) {
+        if ((count[g.t] || 0) >= 3 || (count[g.t] && g.a < 60)) continue;
+        const w = g.t.length * 7.4 + 18, h = 22; let cx = g.cx, cy = g.cy;
+        const alert = g.f.properties.prod_type;
+        if (!alert) { const s = spotFor(gp, g.f, feats, [X0, Y0, X1, Y1]); if (isFinite(s[0])) [cx, cy] = s; }
+        // Small alert areas get their label just above or below, so the label doesn't hide them
+        const tries = (alert && g.bot - g.top < 110 ? [g.top - 14, g.bot + 14] : [cy]).concat([26, -26, 52, -52, 78, -78].map(d => cy + d));
+        for (const yy of tries) {
+          const px = Math.min(Math.max(cx, X0 + w / 2), X1 - w / 2), py = Math.min(Math.max(yy, Y0 + h / 2), Y1 - h / 2);
+          if (placed.some(r => Math.abs(r[0] - px) < (r[2] + w) / 2 + 4 && Math.abs(r[1] - py) < h + 3)) continue;
+          placed.push([px, py, w]); count[g.t] = (count[g.t] || 0) + 1;
+          labels += `<g><rect x="${px - w / 2}" y="${py - h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" fill-opacity="0.94" stroke="${g.c}" stroke-width="2"/>
+            <text x="${px}" y="${py + 4.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1f2933">${esc(g.t)}</text></g>`;
+          break;
+        }
+      }
+      const seen = new Set(), items = b.ls.slice().reverse().filter(L => !seen.has(L.lab) && seen.add(L.lab)); let kx = x + 14, key = "";
+      if (items.length > 1) {
+        for (const L of items) { const t = L.lab.replace(/^.*: /, "");
+          key += `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${L.c}" fill-opacity="0.7" stroke="${L.c}" stroke-width="1.5"/><text x="${kx + 19}" y="${y + PH - 19}" font-size="12" fill="#1f2933">${esc(t)}</text>`; kx += 30 + t.length * 7.2; }
+        key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
+      }
+      const lvl = String(b.it.level || "").toUpperCase();
+      svg += `<g><rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
+        <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
+        <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
+        <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(b.it.title)}</text>
+        <text x="${x + pw - 14}" y="${y + (b.it.title.length * 12 + lvl.length * 9.2 < pw - 50 ? 26 : 47)}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(lvl)}</text>
+        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(listStates(b.it.states, row.length === 1 ? 16 : 9))}</text>
+        <clipPath id="box-${b.key}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
+        <g clip-path="url(#box-${b.key})"><path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
+        ${b.ls.map(L => shape(gp, L)).join("")}
+        <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/>
+        <path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>${labels}</g>${key}</g>`;
+    });
+    y += PH + GAP;
+  }
+  return { svg, y };
+}
+
 function draw({ impacts, layers, quiet, missing }, now) {
   layersForAnno = layers;
   const W = 1200, MAP_TOP = 96;
@@ -324,11 +385,19 @@ function draw({ impacts, layers, quiet, missing }, now) {
   }).sort((a, b) => (ORDER.indexOf(a.key) - ORDER.indexOf(b.key)) || (a.dash - b.dash));
   const MH = 700, mx0 = 30, my0 = y + 10, mx1 = W - 30, my1 = y + MH - 60;
   const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5]).fitExtent([[mx0 + 10, my0 + 6], [mx1 - 10, my1 - 14]], nation));
-  const shapes = lyr.filter(L => !L.dash).map(L => {
+  // NWS alerts come as separate counties. Paint a colored edge first, then cover everything inside it with the
+  // fill, so only the outside edge of each area shows and no county outlines do.
+  const tint = (c, t = 0.5) => "#" + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * t).toString(16).padStart(2, "0")).join("");
+  const shape = (gp, L) => {
     const d = L.feats.map(f => gp(f) || "").join(" "); if (!d.trim()) return "";
+    if (L.feats.some(f => f.properties && f.properties.prod_type)) {
+      const t = tint(L.c, L.hatch ? 0.3 : 0.6);
+      return `<g opacity="0.88"><path d="${d}" fill="${L.c}" stroke="${L.c}" stroke-width="3.4" stroke-linejoin="round"/><path d="${d}" fill="${t}" stroke="${t}" stroke-width="1.3" stroke-linejoin="round"/>${L.hatch ? `<path d="${d}" fill="url(#hatch-${L.key})"/>` : ""}</g>`;
+    }
     return L.hatch ? `<path d="${d}" fill="url(#hatch-${L.key})" stroke="${L.c}" stroke-width="1" stroke-opacity="0.7"/>`
       : `<path d="${d}" fill="${L.c}" fill-opacity="0.6" stroke="${L.c}" stroke-width="1.3" stroke-opacity="0.95"/>`;
-  }).join("\n") + lyr.filter(L => L.dash).map(L => `<path d="${L.feats.map(f => gp(f) || "").join(" ")}" fill="none" stroke="${L.c}" stroke-width="2.2" stroke-dasharray="6 4"/>`).join("");
+  };
+  const shapes = lyr.filter(L => !L.dash).map(L => shape(gp, L)).join("\n") + lyr.filter(L => L.dash).map(L => `<path d="${L.feats.map(f => gp(f) || "").join(" ")}" fill="none" stroke="${L.c}" stroke-width="2.2" stroke-dasharray="6 4"/>`).join("");
   // Labels: one per area type, on its largest piece, kept apart from each other
   const placed = []; let labels = "";
   const box = [mx0 + 4, my0 + 4, mx1 - 4, my1 + 4];
@@ -377,7 +446,14 @@ function draw({ impacts, layers, quiet, missing }, now) {
     ${labels}
     ${keyItems.length ? `<rect x="${mx0}" y="${my1 + 4}" width="${mx1 - mx0}" height="${ky + 10 - my1 - 4}" rx="6" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${keySvg}` : ""}
   </g>`;
-  y += panelH + 14;
+  // When the hazards are far apart (over ~25 degrees of longitude, about 1,300 miles), draw one zoomed box per
+  // hazard instead of a single national map, like the Days 3-7 outlook.
+  const boxes = ORDER.map(key => ({ key, it: impacts.find(i => i.key === key), ls: lyr.filter(L => L.key === key && !L.dash) }))
+    .filter(b => b.it && b.ls.some(L => L.feats.length)).sort((a, b) => rankOf(b.it) - rankOf(a.it));
+  const [[west], [east]] = boxes.length ? geoBounds({ type: "FeatureCollection", features: boxes.flatMap(b => b.ls.flatMap(L => L.feats)) }) : [[0], [0]];
+  if (boxes.length > 1 && east - west > 25) {
+    const r = hazardBoxes(boxes.slice(0, 6), y, W, shape); panels = r.svg; y = r.y + 2;
+  } else y += panelH + 14;
   const MAP_END = y;
 
   // Cards

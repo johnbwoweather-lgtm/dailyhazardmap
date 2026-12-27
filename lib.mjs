@@ -1,5 +1,5 @@
 // Shared helpers for the BWO impact maps (base map, geometry, fetching, PNG output)
-import { geoAlbers, geoPath, geoCentroid, geoArea } from "d3-geo";
+import { geoAlbers, geoPath, geoCentroid, geoArea, geoBounds } from "d3-geo";
 import { feature, mesh, merge } from "topojson-client";
 import { Resvg } from "@resvg/resvg-js";
 import fs from "fs";
@@ -163,6 +163,34 @@ export function makeProjection(W, top, h) {
   const proj = geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
     .fitExtent([[70, top + 16], [W - 70, top + h - 60]], nation);
   return geoPath(proj);
+}
+
+// ---------- boxes (one map per hazard), shared by today's map and the extended outlooks
+// With an odd number of boxes one is full width: always rain or snow if there is any, never wind.
+// Returns rows of items; the wide box comes first. "ranked" is most significant first.
+export function boxRows(ranked, keyOf) {
+  if (ranked.length < 3) return ranked.length ? [ranked] : [];
+  const list = ranked.slice(), rows = [];
+  if (list.length % 2) {
+    let k = list.findIndex(r => ["flood", "winter"].includes(keyOf(r)));
+    if (k < 0) k = Math.max(0, list.findIndex(r => keyOf(r) !== "wind"));
+    rows.push(list.splice(k, 1));
+  }
+  while (list.length) rows.push(list.splice(0, 2));
+  return rows;
+}
+// Zoom a box to its hazard areas (plus a margin): never tighter than ~14 x 8 degrees, never wider than the lower 48.
+// Wide boxes show more land on either side instead of empty ocean.
+export function boxPath(feats, x, y, w, h) {
+  let [[lo0, la0], [lo1, la1]] = geoBounds({ type: "FeatureCollection", features: feats });
+  const E = [-125.5, -66.5], N = [24, 49.6];
+  const grow = (a0, a1, min) => { const m = (a0 + a1) / 2, d = Math.max(a1 - a0, min) / 2; return [m - d, m + d]; };
+  const slide = (a, b, [mn, mx]) => { if (a < mn) { b += mn - a; a = mn; } if (b > mx) { a -= b - mx; b = mx; } return [Math.max(a, mn), b]; };
+  [la0, la1] = slide(...grow(la0 - 1.2, la1 + 1.2, 8), N);
+  [lo0, lo1] = slide(...grow(lo0 - 1.5, lo1 + 1.5, Math.max(14, (la1 - la0) * (w / h) / 0.78)), E);
+  const box = []; for (let i = 0; i <= 8; i++) { const t = i / 8; box.push([lo0 + (lo1 - lo0) * t, la0], [lo0 + (lo1 - lo0) * t, la1], [lo0, la0 + (la1 - la0) * t], [lo1, la0 + (la1 - la0) * t]); }
+  return geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
+    .fitExtent([[x + 10, y + 6], [x + w - 10, y + h - 8]], { type: "MultiPoint", coordinates: box }));
 }
 
 // ---------- text + output

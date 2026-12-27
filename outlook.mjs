@@ -3,10 +3,10 @@
 //   node outlook.mjs --fixtures DIR   -> saved files instead (testing)
 // Days 3-7:  WPC Days 3-7 Hazards (precipitation, temperature, wildfire/drought)
 // Days 8-14: CPC Week-2 Hazards (composite + Slight/Moderate/High risk probabilistic areas)
-import { geoArea, geoAlbers, geoPath, geoBounds } from "d3-geo";
+import { geoArea } from "d3-geo";
 import fs from "fs";
 import path from "path";
-import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath } from "./lib.mjs";
 
 // (unused now that each hazard has its own map)
 const biggestPart = (feats, gp) => { let best = null, ba = 0;
@@ -190,7 +190,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
   const rank = r => (majors.some(m => m.r === r) ? 1000 : 0) + r.peak.level * 100 + (ORDER.length - ORDER.indexOf(r.hz));
   const shown = rows.slice().sort((a, b) => rank(b) - rank(a)).slice(0, 4);
   const rest = rows.filter(r => !shown.includes(r));
-  const prow = shown.length <= 2 ? [shown] : [shown.slice(0, 2), shown.slice(2)];
+  const prow = boxRows(shown, r => r.hz);
   const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
   const op = lv => [0, 0.35, 0.55, 0.8][Math.min(3, lv)];
   let panels = "";
@@ -200,15 +200,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
     row.forEach((r, k) => {
       const x = 20 + k * (pw + GAP), c = HZ[r.hz].color;
       const evs = ev.filter(e => e.hz === r.hz).sort((a, b) => a.level - b.level);
-      // Zoom to the hazard (plus a margin), never tighter than ~14° x 8°, never wider than the lower 48
-      let [[lo0, la0], [lo1, la1]] = geoBounds({ type: "FeatureCollection", features: evs.map(e => e.f) });
-      lo0 -= 1.5; lo1 += 1.5; la0 -= 1.2; la1 += 1.2;
-      const grow = (a0, a1, min) => { const m = (a0 + a1) / 2, h = Math.max(a1 - a0, min) / 2; return [m - h, m + h]; };
-      [lo0, lo1] = grow(lo0, lo1, 14); [la0, la1] = grow(la0, la1, 8);
-      lo0 = Math.max(lo0, -125.5); lo1 = Math.min(lo1, -66.5); la0 = Math.max(la0, 24); la1 = Math.min(la1, 49.6);
-      const box = []; for (let i = 0; i <= 8; i++) { const t = i / 8; box.push([lo0 + (lo1 - lo0) * t, la0], [lo0 + (lo1 - lo0) * t, la1], [lo0, la0 + (la1 - la0) * t], [lo1, la0 + (la1 - la0) * t]); }
-      const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5])
-        .fitExtent([[x + 10, y + HEAD + 6], [x + pw - 10, y + PH - 8]], { type: "MultiPoint", coordinates: box }));
+      const gp = boxPath(evs.map(e => e.f), x, y + HEAD, pw, PH - HEAD);
       let shapes = ""; const seen = new Set();
       for (const e of evs) { const kk = `${e.level}|${geoArea(e.f).toFixed(9)}`; if (seen.has(kk)) continue; seen.add(kk);
         const d = gp(e.f); if (d) shapes += `<path d="${d}" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="${1 + 0.5 * e.level}"/>`; }
@@ -240,9 +232,11 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
       // Key: the levels on this map, lightest to darkest
       const lv = []; for (const e of evs) if (!lv.some(l => l.long === e.long)) lv.push(e);
       let kx = x + 14, key = "";
-      for (const e of lv.slice(-4)) { const t = cap(e.long.replace(/^(slight|moderate|high) risk of .*/i, "$1 risk"));
-        key += `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="1.5"/><text x="${kx + 19}" y="${y + PH - 19}" font-size="12" fill="#1f2933">${esc(t)}</text>`;
-        kx += 30 + t.length * 7.2; }
+      const keyText = e => cap(e.long.replace(/^(slight|moderate|high) risk of .*/i, "$1 risk"));
+      const chars = lv.slice(-4).reduce((n, e) => n + keyText(e).length, 0), fs = Math.min(12, 12 * (pw - 24 - 30 * Math.min(4, lv.length)) / (chars * 7.2));
+      for (const e of lv.slice(-4)) { const t = keyText(e);
+        key += `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="1.5"/><text x="${kx + 19}" y="${y + PH - 19}" font-size="${fs.toFixed(1)}" fill="#1f2933">${esc(t)}</text>`;
+        kx += 30 + t.length * 7.2 * fs / 12; }
       if (key) key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
       const where = r.states.length ? listStates(r.states, row.length === 1 ? 16 : 9) : "";
       panels += `<g>
