@@ -120,7 +120,8 @@ function build(data) {
 
   // Severe storms (SPC Day 1 + watches)
   if (data.spc) {
-    const spc = clean(data.spc).filter(f => SPC_RANK[(f.properties.label || "").toUpperCase()]);
+    // Slight risk or higher only: SPC Marginal is left out on purpose
+    const spc = clean(data.spc).filter(f => SPC_RANK[(f.properties.label || "").toUpperCase()] >= 2);
     if (spc.length) {
       spc.sort((a, b) => SPC_RANK[a.properties.label] - SPC_RANK[b.properties.label]);
       const best = spc[spc.length - 1].properties.label;
@@ -131,6 +132,10 @@ function build(data) {
       const major = SPC_RANK[best] >= 4 ? { src: "SPC", name: SPC_NAME[best], what: "severe storms", states: topStates } : null;
       impacts.push({ key: "severe", major, title: "Severe storms", level: `${SPC_NAME[best]} risk`, states: statesOf(spc), text, color: SPC_RANK[best] >= 2 ? COLORS.severe : COLORS.severeLow, tagFeats: spc.filter(f => f.properties.label === best) });
       for (const f of spc) { const st = CAT_STYLE[SPC_RANK[f.properties.label]]; layers.push({ key: "severe", feats: [f], fill: st.fill, stroke: st.line, name: st.name, opacity: 0.85 }); }
+    } else if (top("severe")) { // a tornado or severe thunderstorm watch is still shown when no Slight risk is in effect
+      const watch = top("severe"), all = groupFeats("severe");
+      impacts.push({ key: "severe", title: "Severe storms", level: watch.type, states: statesOf(all), text: `${watch.type} in effect for ${listStates(statesOf(watch.feats), 8)}.`, color: COLORS.severe, tagFeats: watch.feats });
+      layers.push({ key: "severe", feats: all, opacity: 0.45 });
     } else quiet.push("severe storms");
   } else missing.push("SPC severe outlook");
 
