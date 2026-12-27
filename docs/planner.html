@@ -50,12 +50,13 @@ svg text{font-family:Inter,Arial,sans-serif}
 [role=tab]{height:auto;min-height:48px;padding:8px 22px;font-size:17px;line-height:1.2;background:#eef2f6;color:var(--navy);border:0;border-radius:8px 8px 0 0}
 [role=tab][aria-selected=true]{background:var(--navy);color:#fff}
 @media(max-width:600px){[role=tab]{flex:1 1 0;padding:8px 6px;font-size:16px}}
-#national h1{margin:0 0 4px}#national h3{font-size:16px;margin:22px 0 8px}#national section{scroll-margin-top:12px}.sub{color:var(--muted);font-size:15px}
+#national h1{margin:0 0 4px}.sub{color:var(--muted);font-size:15px}
+.sec{max-width:860px;margin:22px auto 0;border:1px solid #e2e5e9;padding:14px 16px 4px}.sec h2{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #e2e5e9}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;align-items:start}.mc{border:1px solid #e2e5e9;border-left:4px solid var(--c)}.mc.wide{grid-column:1/-1}.mc{scroll-margin-top:12px}.mc h3{margin:0;padding:8px 10px;background:#f7f8fa;border-bottom:1px solid #e2e5e9;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:#1f2933}.mc .pic{border:0;border-radius:0;padding:0;margin:0;width:100%}
+@media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}.sec{padding:12px 10px 2px}}
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}.jump button{height:44px;background:#fff;color:var(--navy);font-weight:normal}
 button.pic{display:block;width:100%;height:auto;padding:0;border:1px solid var(--rule);border-radius:6px;background:#fff;overflow:hidden;cursor:zoom-in;color:var(--ink);font:14px/1.35 Arial,sans-serif;text-align:left}
-.pic img{display:block;width:100%;height:auto}.big{max-width:860px;margin:0 auto}
-.maps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.maps span{display:block;padding:8px 10px;border-top:1px solid var(--rule)}
-.maps:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:760px){.maps,.maps:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.pic img{display:block;width:100%;height:auto}
 dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding:0;border:0;border-radius:8px;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0b1b2ecc}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule)}.dh div{display:flex;gap:8px;flex:none}
 .db{flex:1;overflow:auto;text-align:center}.db img{max-width:100%;max-height:100%;vertical-align:top}.db.full img{max-width:none;max-height:none;width:max(1400px,100%)}
@@ -323,19 +324,23 @@ $("save").addEventListener("click", async () => { const o = $("out"); o.style.wi
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
 const BWO = [["today", "Today", "impacts.png", "Today's weather impacts"], ["week", "Week ahead", "week.png", "Week ahead weather hazards"], ["d37", "Days 3–7", "days3-7.png", "Days 3–7 hazards outlook"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 hazards outlook"]];
+// Same order as the daily email: sections of NOAA maps, with Days 3–7 and Days 8–14 at the end of Long Range. SPC Days 1–3 are left out because those pictures show Marginal risk.
+// Each section: title, accent color, maps [file, title, 1 = half width]
 const NOAA = [
-  ["National overview", [["all_haz.png", "NWS watches, warnings and advisories"], ["noaad1.png", "Forecast chart, Day 1"], ["noaad2.png", "Forecast chart, Day 2"], ["noaad3.png", "Forecast chart, Day 3"]]],
-  ["Severe storms", [["day48prob.gif", SNAP ? "Severe outlook, Days 4–8 (Day 4 shown)" : "Severe outlook, Days 4–8"]]],
-  ["Rain and flooding", [["d13_fill.gif", "Rain and melted snow, Days 1–3"], ["p168i.gif", "Rain and melted snow, Days 1–7"], ["National_FHO.png", "Flood hazard outlook"], ["94ewbg.gif", "Excessive rainfall, Day 1"], ["98ewbg.gif", "Excessive rainfall, Day 2"], ["99ewbg.gif", "Excessive rainfall, Day 3"]]],
-  ["Snow and ice", [["CONUS_Snow.png", "Snowfall forecast, next 3 days"], ["CONUS_Ice.png", "Ice forecast, next 3 days"]]],
-  ["Fire weather", [["day1otlk_fire.gif", "Fire weather outlook, Day 1"], ["day2otlk_fire.gif", "Fire weather outlook, Day 2"]]],
-  ["Temperature and precipitation outlooks", [["610temp.new.gif", "Temperature, Days 6–10"], ["610prcp.new.gif", "Precipitation, Days 6–10"], ["814temp.new.gif", "Temperature, Days 8–14"], ["814prcp.new.gif", "Precipitation, Days 8–14"]]]];
+  ["Active Watches, Warnings & Advisories", "#c2410c", [["all_haz.png", "All active NWS hazards"], ["noaad1.png", "Today's weather"], ["noaad2.png", "Tomorrow's weather", 1], ["noaad3.png", "Day 3 weather", 1], ["d13_fill.gif", "Next 3 day precipitation", 1], ["p168i.gif", "Next 7 day precipitation", 1]]],
+  ["Winter Weather", "#4f6db8", [["CONUS_Snow.png", "Snowfall forecast", 1], ["CONUS_Ice.png", "Ice accumulation forecast", 1]]],
+  ["Long Range Outlook and Hazards", "#0f766e", [["610temp.new.gif", "6–10 day temperature", 1], ["610prcp.new.gif", "6–10 day precipitation", 1], ["814temp.new.gif", "8–14 day temperature", 1], ["814prcp.new.gif", "8–14 day precipitation", 1]], ["d37", "d814"]],
+  ["Severe Storm Outlooks", "#0b5275", [["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8"]]],
+  ["Excessive Rainfall & Flooding", "#1d72b8", [["94ewbg.gif", "Excessive rain · Day 1", 1], ["98ewbg.gif", "Excessive rain · Day 2", 1], ["99ewbg.gif", "Excessive rain · Day 3", 1], ["National_FHO.png", "Significant river flood outlook", 1]]],
+  ["Wildfire Risk", "#d97706", [["day1otlk_fire.gif", "Day 1", 1], ["day2otlk_fire.gif", "Day 2", 1]]]];
 const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // where the daily maps are published
 const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg") : SITE + (mirror ? "mirror/" : "") + f + "?h=" + Math.floor(Date.now() / 3e5);
-const picture = (f, t, mirror) => `<button type="button" class="pic" data-t="${esc(t)}" data-s="${esc(src(f, mirror))}"><img src="${esc(src(f, mirror))}" alt="${esc(t)}"${mirror ? ' loading="lazy"' : ""}>${mirror ? `<span>${esc(t)}</span>` : ""}</button>`;
+const picture = (f, t, mirror) => `<button type="button" class="pic" data-t="${esc(t)}" data-s="${esc(src(f, mirror))}"><img src="${esc(src(f, mirror))}" alt="${esc(t)}"${mirror ? ' loading="lazy"' : ""}></button>`;
 $("nsub").textContent = SNAP ? "Review copy: maps saved Wednesday, December 23, 2026, 7:54 PM CT" : new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 $("jump").innerHTML = BWO.map(([id, t]) => `<button type="button" data-go="n-${id}">${t}</button>`).join("");
-$("nmaps").innerHTML = BWO.map(([id, h, f, t]) => `<section id="n-${id}"><h2>${h}</h2><div class="big">${picture(f, t)}</div></section>`).join("") + `<section id="n-noaa"><h2>NOAA maps</h2>${NOAA.map(([h, m]) => `<h3>${h}</h3><div class="maps">${m.map(([f, t]) => picture(f, t, true)).join("")}</div>`).join("")}</section>`;
+const bwo = (id, col) => { const [, , f, t] = BWO.find(x => x[0] === id); return `<div class="mc wide" id="n-${id}" style="--c:${col}">${picture(f, t)}</div>`; };
+const noaa = ([h, col, m, own = []]) => `<section class="sec" style="--c:${col}"><h2>${esc(h)}</h2><div class="cards">${m.map(([f, t, half]) => `<div class="mc${half ? "" : " wide"}"><h3>${esc(t)}</h3>${picture(f, `${h} · ${t}`, true)}</div>`).join("")}${own.map(id => bwo(id, col)).join("")}</div></section>`;
+$("nmaps").innerHTML = ["today", "week"].map(id => `<section class="sec"><div class="cards">${bwo(id, "#0277bd")}</div></section>`).join("") + NOAA.map(noaa).join("");
 $("jump").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) $(b.dataset.go).scrollIntoView(); });
 const zoom = on => { $("db").classList.toggle("full", on); $("dz").textContent = on ? "Fit to screen" : "Zoom in"; };
 $("nmaps").addEventListener("click", e => { const b = e.target.closest(".pic"); if (!b) return; $("dt").textContent = b.dataset.t; $("db").innerHTML = `<img src="${esc(b.dataset.s)}" alt="${esc(b.dataset.t)}">`; zoom(false); $("dlg").showModal(); });
