@@ -90,6 +90,10 @@ function events(data) {
   const push = (hz, idx, level, label, long, f) => { if (idx >= 0 && idx <= 6) ev.push({ hz, idx, level, label, long, f }); };
   const fromYMD = s => s && s.length >= 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : null;
 
+  // Outlook times are in UTC. Turn the start time into its Central date, so an evening update (e.g. 01Z) counts as tonight, not tomorrow.
+  const utcDay = v => { const m = /^(\d{4})(\d\d)(\d\d)(\d\d)?(\d\d)?/.exec(v || ""); return m ? ymd(new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] ?? 12), +(m[5] || 0)))) : null; };
+  const eroDay = v => { const m = /(?:(\d{2})Z\s+)?(\d{2})\/(\d{2})\/(\d{2})/.exec(v || ""); return m ? ymd(new Date(Date.UTC(2000 + +m[4], m[2] - 1, +m[3], +(m[1] ?? 12)))) : null; };
+
   // SPC convective Days 1-7
   data.spc.forEach((fc, i) => {
     if (!fc) { missing.push(`SPC Day ${i + 1}`); return; }
@@ -98,7 +102,7 @@ function events(data) {
       if (i < 3) {
         const c = SPC_CAT[(p.label || "").toUpperCase()]; if (!c) continue;
         if (c[0] < 2) { low.add("severe"); continue; } // Slight risk or higher only
-        const d = fromYMD(p.valid); push("severe", d ? dayIdx(d) : i, c[0], p.label.toUpperCase(), c[1], f);
+        const d = utcDay(p.valid); push("severe", d ? dayIdx(d) : i, c[0], p.label.toUpperCase(), c[1], f);
       } else {
         const pct = +p.dn; if (pct < 15) continue;
         const m = /_(\d{8})_/.exec(p.idp_source || ""); const d = m ? addDays(fromYMD(m[1]), i) : null;
@@ -112,7 +116,7 @@ function events(data) {
     for (const f of clean(fc)) {
       const p = f.properties; const c = ERO_CAT.find(([re]) => re.test(p.outlook || "")); if (!c) continue;
       if (c[1] < 2) { low.add("flood"); continue; } // Slight risk or higher only
-      const m = /(\d{2})\/(\d{2})\/(\d{2})/.exec(p.valid_time || ""); const d = m ? `20${m[3]}-${m[1]}-${m[2]}` : null;
+      const d = eroDay(p.valid_time);
       push("flood", d ? dayIdx(d) : i, c[1], c[2], `${c[3]} of flash flooding`, f);
     }
   });
@@ -121,7 +125,7 @@ function events(data) {
     if (!fc) { missing.push(`SPC fire Day ${i + 1}`); return; }
     for (const f of clean(fc)) {
       const p = f.properties; const dn = +p.dn; if (!dn) continue;
-      const d = fromYMD(p.valid); const idx = d ? dayIdx(d) : i;
+      const d = utcDay(p.valid); const idx = d ? dayIdx(d) : i;
       if (i < 2) { const lv = dn >= 10 ? 3 : dn >= 8 ? 2 : dn >= 5 ? 1 : 0; if (lv) push("fire", idx, lv, ["", "ELEV", "CRIT", "EXTR"][lv], ["", "Elevated", "Critical", "Extremely critical"][lv] + " fire weather", f); }
       else if (dn >= 40) push("fire", idx, dn >= 70 ? 3 : 2, `${dn}%`, `${dn}% chance of critical fire weather`, f);
     }
