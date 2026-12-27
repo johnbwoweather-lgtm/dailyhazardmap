@@ -46,6 +46,7 @@ th{font-size:14px;font-weight:bold;text-align:center;padding:4px 2px}th:first-ch
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:5px}.day{font-size:11.5px;padding:7px 3px}.day b{font-size:13px}.day svg{width:56px;height:48px}.day .hi{font-size:19px}.txt{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 22px}.txt p{font-size:12px}.txt h3{font-size:14px}.foot{font-size:11px;margin-top:12px}}
 .foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:24px;padding-top:10px}.warn{color:#a01212;font-weight:bold}
 svg text{font-family:Inter,Arial,sans-serif}
+.charts{margin-top:20px}.charts section{margin-top:14px}.charts h3{font-size:16px;color:#00659b}.charts svg{display:block;width:100%;height:auto}.charts p{font-size:14px;color:var(--muted);margin:6px 0 0}
 [role=tablist]{display:flex;gap:4px;border-bottom:3px solid var(--navy);margin-bottom:18px}
 [role=tab]{height:auto;min-height:48px;padding:8px 22px;font-size:17px;line-height:1.2;background:#eef2f6;color:var(--navy);border:0;border-radius:8px 8px 0 0}
 [role=tab][aria-selected=true]{background:var(--navy);color:#fff}
@@ -89,6 +90,7 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
     <div class="top"><span class="brand">BLUE WATER <b>OUTLOOK</b></span><span class="t" id="when"></span></div>
     <div id="place"></div>
     <section><h2 class="first">7-day forecast</h2><div class="week" id="week"></div></section>
+    <div class="charts" id="charts"></div>
     <section class="lead">
       <div><h1 id="head"></h1><div id="sum"></div><div class="facts" id="facts"></div></div>
       <div><svg id="map" role="img" viewBox="0 0 560 430"></svg><div class="key" id="key"></div></div>
@@ -192,10 +194,11 @@ function build(d) {
   const late = +new Date(now()).toLocaleTimeString("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: tz }).slice(0, 2) >= 17;
   const name = i => i === 0 ? (late ? "tonight" : "today") : i === 1 ? "tomorrow" : wd(i);
   const time = t => { const x = new Date(t), h = x.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).replace(":00", ""), i = days.findIndex(y => y.date === ymd(t)); return `${h} ${i === 0 ? (late && x > now() ? "tonight" : "today") : i > 0 ? wd(i) : x.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}`; };
-  const N = 192, g = d.grid || {}, H = { temp: hourly(g.temperature, start, N), gust: hourly(g.windGust, start, N), rain: hourly(g.quantitativePrecipitation, start, N, true), snow: hourly(g.snowfallAmount, start, N, true), ice: hourly(g.iceAccumulation, start, N, true) };
+  const N = 192, g = d.grid || {}, H = { temp: hourly(g.temperature, start, N), gust: hourly(g.windGust, start, N), wind: hourly(g.windSpeed, start, N), rain: hourly(g.quantitativePrecipitation, start, N, true), snow: hourly(g.snowfallAmount, start, N, true), ice: hourly(g.iceAccumulation, start, N, true) };
   const dayOf = [...Array(N)].map((_, i) => ymd(start + i * 36e5));
-  days.forEach(x => { const pick = k => H[k].filter((v, i) => dayOf[i] === x.date && v != null), sum = a => a.reduce((s, v) => s + v, 0), T = pick("temp"), G = pick("gust");
-    Object.assign(x, { high: T.length ? Math.max(...T) : null, low: T.length ? Math.min(...T) : null, gust: G.length ? Math.max(...G) : null, rain: sum(pick("rain")), snow: sum(pick("snow")), ice: sum(pick("ice")) }); });
+  days.forEach(x => { const pick = k => H[k].filter((v, i) => dayOf[i] === x.date && v != null), sum = a => a.reduce((s, v) => s + v, 0), T = pick("temp"), G = pick("gust"), S = pick("wind"), wet = pick("rain").length;
+    Object.assign(x, { high: T.length ? Math.max(...T) : null, low: T.length ? Math.min(...T) : null, gust: G.length ? Math.max(...G) : null, rain: sum(pick("rain")), snow: sum(pick("snow")), ice: sum(pick("ice")),
+      wind: S.length ? Math.max(...S) : null, wetOK: wet >= 12 || (x === days[0] && wet > 0), snowOK: pick("snow").length > 0 }); });
   const cells = Object.fromEntries(Object.keys(HZ).map(k => [k, Array(7).fill(null)]));
   const put = (k, i, lv, label) => { if (i >= 0 && i < 7 && (!cells[k][i] || lv > cells[k][i].lv)) cells[k][i] = { lv, label }; };
   const idx = s => days.findIndex(x => x.date === s), dash = s => s && String(s).length >= 8 ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6, 8)}` : null;
@@ -264,6 +267,37 @@ function drawMap(d) {
   $("map").innerHTML = o;
   $("key").innerHTML = d.wwa ? seen.reverse().slice(0, 7).map(e => `<span><i style="background:${base[e][0]};opacity:${base[e][1]}"></i>${esc(e)}</span>`).join("") || "No alerts in this area" : "<span class=warn>Alert areas could not be loaded for the map.</span>";
 }
+// 7-day charts under the icons: temperature (same highs and lows as the icons), precipitation, wind
+function drawCharts(d, b, wide = innerWidth > 640) {
+  const W = wide ? 1048 : 380, L = wide ? 54 : 38, R = wide ? 20 : 6, T = 40, H = wide ? 180 : 150, B = T + H, fs = wide ? 15 : 12.5, step = (W - L - R) / 7, X = i => L + step * (i + .5);
+  const nice = (v, list) => list.find(q => v <= q * 4) || Math.ceil(v / 4), hi = Array(7).fill(null), lo = Array(7).fill(null);
+  if (d.fc) for (const p of d.fc.periods) { const i = b.days.findIndex(x => x.date === String(p.startTime).slice(0, 10)); if (i >= 0) (p.isDaytime ? hi : lo)[i] = p.temperature; }
+  else b.days.forEach((x, i) => { hi[i] = x.high; lo[i] = x.low; });
+  const txt = (x, y, t, o = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${fs}" ${o}>${t}</text>`, bold = 'text-anchor="middle" font-weight="bold" fill="#111827" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"';
+  const frame = (title, legend, a, z, st, unit, body) => {
+    const Y = v => B - H * (v - a) / (z - a); let o = `<rect x="${L}" y="${T}" width="${step}" height="${H}" fill="#eef7fb"/>`, x = L;
+    for (const [n, c, dash, bar] of legend) { o += (bar ? `<rect x="${x}" y="6" width="16" height="16" rx="2" fill="${c}"/>` : `<path d="M${x} 14h26" stroke="${c}" stroke-width="3"${dash ? ' stroke-dasharray="7 5"' : ""}/><circle cx="${x + 13}" cy="14" r="4.5" fill="${c}"/>`) + txt(x + (bar ? 23 : 33), 19, n, 'fill="#1f2d3d"'); x += n.length * fs * .56 + 56; }
+    for (let v = a; v <= z + st / 9; v += st) o += `<path d="M${L} ${Y(v).toFixed(1)}H${W - R}" stroke="${v === a ? "#8d99a8" : "#dfe6ee"}"/>` + txt(L - 7, Y(v) + 5, +v.toFixed(2) + unit, 'text-anchor="end" fill="#5a6b80"');
+    b.days.forEach((_, i) => o += txt(X(i), B + 24, i ? b.wd(i, "short") : "Today", 'text-anchor="middle" fill="#1f2d3d"'));
+    return `<section><h3>${title}</h3><svg viewBox="0 0 ${W} ${B + 34}" role="img" aria-label="${title}, next 7 days">${o}${body(Y)}</svg></section>`;
+  };
+  const line = (v, c, dash, dy, unit) => Y => { let p = "", on = false, m = ""; v.forEach((q, i) => { if (q == null) { on = false; return; } p += `${on ? "L" : "M"}${X(i).toFixed(1)} ${Y(q).toFixed(1)}`; on = true; m += `<circle cx="${X(i).toFixed(1)}" cy="${Y(q).toFixed(1)}" r="5.5" fill="${c}" stroke="#fff" stroke-width="1.5"/>` + txt(X(i), Y(q) + dy, Math.round(q) + unit, bold); }); return [`<path d="${p}" fill="none" stroke="${c}" stroke-width="3"${dash ? ' stroke-dasharray="8 6"' : ""}/>`, m]; };
+  const both = (f, g) => Y => { const a = f(Y), c = g(Y); return a[0] + c[0] + a[1] + c[1]; }, none = t => `<section><h3>${t}</h3><p class="warn">Not available from the National Weather Service right now.</p></section>`;
+  let out = "";
+  const tt = [...hi, ...lo].filter(v => v != null);
+  if (tt.length) { const mn = Math.min(...tt), mx = Math.max(...tt), st = mx - mn > 45 ? 20 : mx - mn > 18 ? 10 : 5, pad = (mx - mn + 10) * .14;
+    out += frame("Temperature (°F)", [["High", "#dc2626"], ["Low", "#0284c7", 1]], Math.floor((mn - pad) / st) * st, Math.ceil((mx + pad) / st) * st, st, "°", both(line(hi, "#dc2626", 0, -12, "°"), line(lo, "#0284c7", 1, 23, "°"))); } else out += none("Temperature (°F)");
+  const D = b.days, wet = D.filter(x => x.wetOK || x.snowOK);
+  if (wet.length) { const snow = D.some(x => x.snow >= .1), mx = Math.max(...wet.map(x => Math.max(x.rain, snow ? x.snow : 0))) * 1.15, st = nice(mx, [.05, .1, .25, .5, 1, 2, 3, 5, 10]), w = step * (snow ? .32 : .42);
+    out += frame("Precipitation", [["Rain / liquid (in)", "#2563eb", 0, 1], ...(snow ? [["Snow (in)", "#7dbbe8", 0, 1]] : [])], 0, st * (mx > st * 2 ? 4 : 2), st, '"', Y => D.map((x, i) => {
+      const bar = (v, c, dx, dec) => v < .005 ? "" : `<rect x="${(X(i) + dx - w / 2).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${w.toFixed(1)}" height="${(B - Y(v)).toFixed(1)}" rx="2" fill="${c}"/>`, lab = (v, dx, dec) => v < .005 ? "" : txt(X(i) + dx, Y(v) - 7, v.toFixed(dec) + (wide ? '"' : ""), bold);
+      if (!x.wetOK && !(snow && x.snow >= .1)) return txt(X(i), B - 8, "n/a", 'text-anchor="middle" fill="#5a6b80"');
+      const sn = snow && x.snow >= .05; const a = sn ? -w / 2 - 1 : 0, k = w / 2 + 1; return (x.wetOK ? bar(x.rain, "#2563eb", a, 2) : "") + (sn ? bar(x.snow, "#7dbbe8", k, 1) : "") + (x.wetOK ? lab(x.rain, sn && !wide ? a - 3 : a, sn && !wide && x.rain >= .05 ? 1 : 2) : "") + (sn ? lab(x.snow, k, 1) : ""); }).join(""));
+    out += `<p>Today counts only the rain${snow ? " and snow" : ""} still to come.${D.some(x => !x.wetOK) ? " n/a means the NWS has not issued an amount for that day." : ""}</p>`; } else out += none("Precipitation");
+  const ws = D.map(x => x.wind), gs = D.map(x => x.gust), ww = [...ws, ...gs].filter(v => v != null);
+  if (ww.length) { const mx = Math.max(...ww) * 1.18, st = nice(mx, [5, 10, 15, 20, 25, 30, 40]); out += frame("Wind and Wind Gusts (mph)", [["Peak wind", "#16a34a"], ["Peak gust", "#ea580c", 1]], 0, st * 4, st, "", both(line(ws, "#16a34a", 0, 22, ""), line(gs, "#ea580c", 1, -12, ""))); } else out += none("Wind and Wind Gusts (mph)");
+  $("charts").innerHTML = out;
+}
 // Weather icons, drawn here and chosen from the NWS icon code for each period
 const SUN = '<circle cx="36" cy="30" r="13" fill="#ffb81c"/><path d="M36 6v7M36 47v7M12 30h7M53 30h7M19 13l5 5M48 42l5 5M53 13l-5 5M24 42l-5 5" stroke="#ffb81c" stroke-width="3.5" stroke-linecap="round"/>',
   MOON = '<path d="M44 44A18 18 0 1 1 36 11a15 15 0 0 0 8 33z" fill="#8fa3c4"/>', small = x => `<g transform="translate(20 -5) scale(.72)">${x}</g>`,
@@ -285,7 +319,9 @@ function week(periods) {                                    // pair each day wit
   return out;
 }
 const part = (t, w) => { const m = new RegExp(`\\* ${w}\\.\\.\\.([\\s\\S]*?)(?=\\n\\s*\\n\\* |$)`).exec(t || ""); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
-let last = null;
+let last = null, shown = null;
+const redraw = wide => shown && drawCharts(shown, last, wide);
+addEventListener("resize", () => redraw()); addEventListener("beforeprint", () => redraw(true)); addEventListener("afterprint", () => redraw());
 function show(d) {
   const b = build(d); last = b; $("out").hidden = false;
   $("place").textContent = d.label; $("head").textContent = b.head; $("sum").innerHTML = b.S.map(s => `<p>${s}</p>`).join("");
@@ -301,7 +337,7 @@ function show(d) {
   $("week").innerHTML = W.map(({ p, n }) => `<div class="day"><b>${esc(p.name)}</b>${icon(p.icon, p.shortForecast)}<div class="hi">${p.temperature}°</div><div class="lo">${p.isDaytime ? n ? `Low ${n.temperature}°` : "&nbsp;" : "Low"}</div>${esc(p.shortForecast)}<div class="pop">${Math.max(pop(p), pop(n))}% precip</div></div>`).join("") || bad;
   $("txt").innerHTML = W.map(({ p, n }) => `<div><h3>${esc(p.name)}</h3><p>${esc(p.detailedForecast || p.shortForecast)}</p>${n ? `<p><b>Night:</b> ${esc(n.detailedForecast || n.shortForecast)}</p>` : ""}</div>`).join("") || bad;
   $("foot").innerHTML = `${d.miss.length ? `<p class="warn">Could not be loaded: ${d.miss.map(esc).join(", ")}. Hazards from those sources may be missing.</p>` : ""}Sources: National Weather Service forecasts and alerts, NOAA Storm Prediction Center, NOAA Weather Prediction Center. Low, Moderate, High and Extreme are Blue Water Outlook levels based on these products. Follow official NWS warnings for safety decisions.`;
-  drawMap(d); $("save").hidden = $("pdf").hidden = !!SNAP;
+  drawMap(d); shown = d; drawCharts(d, b); $("save").hidden = $("pdf").hidden = !!SNAP;
 }
 async function go(lat, lon, label, saved) {
   say("Loading your local hazards…");
@@ -320,7 +356,7 @@ async function search(q, quiet) {
 $("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
 $("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
   navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000 }); });
-$("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; });
+$("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; redraw(true); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; redraw(); });
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
 const BWO = [["today", "Today", "impacts.png", "Today's weather impacts"], ["week", "Week ahead", "week.png", "Week ahead weather hazards"], ["d37", "Days 3–7", "days3-7.png", "Days 3–7 hazards outlook"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 hazards outlook"]];
