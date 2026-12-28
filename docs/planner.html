@@ -13,10 +13,10 @@
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,Arial,Helvetica,sans-serif;overflow-x:clip}
 .wrap{max-width:1080px;margin:0 auto;padding:16px}
 h1,h2,h3{color:var(--navy);line-height:1.15;margin:0}h2{font-size:21px;margin:30px 0 10px}p{margin:0 0 10px}
-form{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:600px){#geo{order:1}#save,#pdf{order:2}}
+form{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:600px){#geo{order:1;flex:1 1 100%}#save,#pdf{order:2}}
 input{flex:1 1 220px;height:46px;padding:0 12px;font:16px Arial,sans-serif;border:1px solid #9fb0c3;border-radius:6px}
 button{height:46px;padding:0 16px;font:bold 15px Arial,sans-serif;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:#fff;cursor:pointer}
-button.alt{background:#fff;color:var(--navy)}button:disabled{opacity:.5;cursor:default}
+#geo{min-width:174px}#q{-webkit-appearance:none;appearance:none}button.alt{background:#fff;color:var(--navy)}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 #status{min-height:24px;margin:8px 0;font-size:15px;color:var(--muted)}
 #out{background:#fff;padding:0 0 12px}
@@ -77,9 +77,8 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
   </div>
   <div id="local" role="tabpanel" aria-labelledby="tab-local">
   <form id="f">
-    <button type="button" class="alt" id="geo">Use my location</button>
-    <input id="q" type="text" aria-label="ZIP code or city and state" placeholder="ZIP code or city, e.g. 30040 or Cumming, GA" autocomplete="postal-code">
-    <button>Show My Hazards</button>
+    <button id="geo">Show My Location</button>
+    <input id="q" type="search" aria-label="ZIP code or city and state" placeholder="ZIP code or city, e.g. 30040 or Cumming, GA" autocomplete="postal-code">
     <button type="button" class="alt" id="save" hidden>Save image</button>
     <button type="button" class="alt" id="pdf" hidden>Save as PDF</button>
   </form>
@@ -292,17 +291,19 @@ function show(d) {
   $("foot").innerHTML = `${d.miss.length ? `<p class="warn">Could not be loaded: ${d.miss.map(esc).join(", ")}. Hazards from those sources may be missing.</p>` : ""}Sources: National Weather Service forecasts and alerts, NOAA Storm Prediction Center, NOAA Weather Prediction Center. Low, Moderate, High and Extreme are Blue Water Outlook levels based on these products. Follow official NWS warnings for safety decisions.`;
   $("gridbox").hidden = !!d.partial; shown = d; drawCharts(d, b); $("save").hidden = $("pdf").hidden = !!SNAP || !!d.partial;
 }
-let turn = 0;
-async function go(lat, lon, label, saved) {
+// One button: "Show My Location" while the box is empty, "Display Weather" once it is clicked or something is typed
+let turn = 0, here = null;                                  // here: the place found by "Show My Location"
+const face = busy => { $("geo").textContent = busy || $("q").value.trim() ? "Display Weather" : "Show My Location"; };
+async function go(lat, lon, label, saved, mine) {
   const me = ++turn; say("Loading your local weather…");
-  const named = d => { const r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); d.short = d.label.split(",")[0]; return d; };
+  const named = d => { const r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); if (mine) { here = { lat, lon, label: d.label }; $("q").value = d.label; face(); mine = false; } return d; };
   try {
     const d = await load(lat, lon, x => { if (me === turn) { show(named(x)); say("Checking the storm, flood and fire outlooks…"); } });
     if (me !== turn) return;                                // a newer search has started
     show(named(d));
     say(SNAP ? SNAP.note : "");
     if (!SNAP && saved) try { localStorage.setItem("bwo-place", saved); } catch (e) {}
-  } catch (e) { console.error(e); if (me !== turn) return; $("out").hidden = $("save").hidden = $("pdf").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
+  } catch (e) { console.error(e); if (me !== turn) return; $("out").hidden = $("save").hidden = $("pdf").hidden = true; face(); say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
 }
 async function search(q, quiet) {
   if (!q.trim()) return; say("Finding that place…"); let g;
@@ -310,9 +311,14 @@ async function search(q, quiet) {
   if (!SNAP && !quiet) try { history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim()) + "#local"); } catch (e) {}
   await go(g.lat, g.lon, g.label, q.trim());
 }
-$("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
-$("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
-  navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000, maximumAge: 600000 }); });
+function locate() {
+  if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true);
+  const me = ++turn; face(true); say("Asking your browser for your location…");
+  navigator.geolocation.getCurrentPosition(p => { if (me === turn) go(p.coords.latitude, p.coords.longitude, "", "", true); },
+    () => { if (me !== turn) return; face(); say("Location wasn't shared. Enter a ZIP code or city instead.", true); }, { timeout: 10000, maximumAge: 600000 });
+}
+$("q").addEventListener("input", () => { turn++; say(""); face(); });
+$("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").value.trim(); if (!q) locate(); else if (here && q === here.label) go(here.lat, here.lon, here.label); else search(q); });
 $("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; redraw(true); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; redraw(); });
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
@@ -352,9 +358,9 @@ const fromHash = () => { const h = location.hash.slice(1); if (TABS.includes(h))
 addEventListener("hashchange", fromHash);
 if (new URLSearchParams(location.search).get("q")) openTab("local");   // a shared place link opens the planner
 fromHash();
-if (SNAP) { $("q").value = SNAP.q; for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
+if (SNAP) { $("q").value = SNAP.q; face(); for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
 else { const q = new URLSearchParams(location.search).get("q"); let place = (q || "").trim(); if (!place || /\*\|/.test(place)) try { place = localStorage.getItem("bwo-place") || ""; } catch (e) { place = ""; }      // no ZIP in the link: use the last one from this device
-  if (place) { $("q").value = place; search(place, !q); } }
+  if (place) { $("q").value = place; face(); search(place, !q); } }
 }
 </script>
 </body>
