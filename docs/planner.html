@@ -11,7 +11,7 @@
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,Arial,Helvetica,sans-serif;overflow-x:clip}
 .wrap{max-width:1080px;margin:0 auto;padding:16px}
 h1,h2,h3{color:var(--navy);line-height:1.15;margin:0}h2{font-size:21px;margin:30px 0 10px}p{margin:0 0 10px}
-form{display:flex;flex-wrap:wrap;gap:8px}
+form{display:flex;flex-wrap:wrap;gap:8px}@media(max-width:600px){#geo{order:1}#save,#pdf{order:2}}
 input{flex:1 1 220px;height:46px;padding:0 12px;font:16px Arial,sans-serif;border:1px solid #9fb0c3;border-radius:6px}
 button{height:46px;padding:0 16px;font:bold 15px Arial,sans-serif;border:1px solid var(--navy);border-radius:6px;background:var(--navy);color:#fff;cursor:pointer}
 button.alt{background:#fff;color:var(--navy)}button:disabled{opacity:.5;cursor:default}
@@ -79,9 +79,9 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
   </div>
   <div id="local" role="tabpanel" aria-labelledby="tab-local" hidden>
   <form id="f">
+    <button type="button" class="alt" id="geo">Use my location</button>
     <input id="q" type="text" aria-label="ZIP code or city and state" placeholder="ZIP code or city, e.g. 30040 or Cumming, GA" autocomplete="postal-code">
     <button>Show My Hazards</button>
-    <button type="button" class="alt" id="geo">Use my location</button>
     <button type="button" class="alt" id="save" hidden>Save image</button>
     <button type="button" class="alt" id="pdf" hidden>Save as PDF</button>
   </form>
