@@ -67,17 +67,17 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
 <body>
 <div class="wrap">
   <div role="tablist" aria-label="Weather views">
-    <button type="button" role="tab" id="tab-national" aria-controls="national" aria-selected="true">National Briefing</button>
-    <button type="button" role="tab" id="tab-local" aria-controls="local" aria-selected="false" tabindex="-1">My Local Weather</button>
+    <button type="button" role="tab" id="tab-national" aria-controls="national" aria-selected="false" tabindex="-1">National Briefing</button>
+    <button type="button" role="tab" id="tab-local" aria-controls="local" aria-selected="true">My Local Weather</button>
   </div>
-  <div id="national" role="tabpanel" aria-labelledby="tab-national">
+  <div id="national" role="tabpanel" aria-labelledby="tab-national" hidden>
     <h1>BWO Daily Weather Briefing</h1>
     <div class="sub" id="nsub"></div>
     <div class="jump" id="jump"></div>
     <div id="nmaps"></div>
     <div class="foot">Sources: NOAA Storm Prediction Center, Weather Prediction Center, Climate Prediction Center, National Water Center and National Weather Service. Select any map to enlarge it. Follow official NWS warnings for safety decisions.</div>
   </div>
-  <div id="local" role="tabpanel" aria-labelledby="tab-local" hidden>
+  <div id="local" role="tabpanel" aria-labelledby="tab-local">
   <form id="f">
     <button type="button" class="alt" id="geo">Use my location</button>
     <input id="q" type="text" aria-label="ZIP code or city and state" placeholder="ZIP code or city, e.g. 30040 or Cumming, GA" autocomplete="postal-code">
