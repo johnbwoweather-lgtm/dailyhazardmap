@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Local Weather</title>
 <meta name="claude:search" content="My Local Weather: a weather page with two tabs. National Briefing is the Blue Water Outlook daily weather briefing: impact maps for today, the week ahead, days 3 to 7 and days 8 to 14. My Local Weather shows hazards for one U.S. place: alerts, a 7-day icon forecast, a map, a seven-day hazard grid and a detailed forecast.">
+<link rel="preconnect" href="https://api.weather.gov" crossorigin>
+<link rel="preconnect" href="https://mapservices.weather.noaa.gov" crossorigin>
 <style>
 :root{color-scheme:light;--navy:#0d4280;--teal:#009fbf;--ink:#1f2d3d;--muted:#5a6b80;--rule:#d6dee8;--l1:#ffe27a;--l2:#ffa63d;--l3:#e2382d;--l4:#8e2a9b}
 *{box-sizing:border-box;min-width:0}
@@ -97,7 +99,7 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
     </section>
     <div id="detail"><h2>Detailed forecast</h2><div class="txt" id="txt"></div></div>
     <div id="alertbox"><h2>Alerts in effect here</h2><div id="alerts"></div></div>
-    <section><h2>Hazards for the next 7 days</h2>
+    <section id="gridbox"><h2>Hazards for the next 7 days</h2>
     <div class="scroll"><table id="grid"></table></div>
     <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>No significant risk</span></div></section>
     <div class="foot" id="foot"></div>
@@ -141,7 +143,7 @@ async function getJSON(url, tries = 3) {
   if (SNAP) { const v = SNAP.data[url]; if (v === undefined) throw new Error("not in the saved copy"); if (typeof v !== "string") return v; url = v; }
   for (let n = 1; ; n++) {
     try {
-      const r = await fetch(url, { headers: { Accept: "application/geo+json, application/json" } });
+      const r = await fetch(url, { headers: { Accept: "application/geo+json, application/json" }, signal: AbortSignal.timeout?.(15000) });
       if (!r.ok) { const e = new Error("HTTP " + r.status); e.code = r.status; throw e; }
       const j = await r.json(); if (j.error) throw new Error(j.error.message || "service error"); return j;
     } catch (e) { if (n >= tries || (e.code >= 400 && e.code < 500)) throw e; await new Promise(ok => setTimeout(ok, 1200 * n)); }
@@ -167,22 +169,29 @@ function hourly(s, start, n, spread) {              // one value per hour from '
 }
 const at = (lat, lon) => `&geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&returnGeometry=false&f=json`;
 
-async function load(lat, lon) {
+// "early" gets the forecast and alerts as soon as they arrive; the hazard outlooks and map follow
+async function load(lat, lon, early) {
   lat = +(+lat).toFixed(4); lon = +(+lon).toFixed(4);
   const pt = (await getJSON(`${API}/points/${lat},${lon}`)).properties, miss = [];
   const opt = (name, p) => p.catch(() => { miss.push(name); return null; });
   const SPC = `${MS}/vector/rest/services/outlooks/SPC_wx_outlks/MapServer`, ERO = `${MS}/vector/rest/services/hazards/wpc_precip_hazards/MapServer`, FIRE = `${MS}/vector/rest/services/fire_weather/SPC_firewx/MapServer`;
   const env = [lon - 2.7, lat - 1.75, lon + 2.7, lat + 1.75].map(v => v.toFixed(3)).join(",");
-  const [grid, fc, alerts, wwa, topo, spc, ero, fire] = await Promise.all([
+  const active = a => a?.features.map(f => f.properties).filter(p => p.status === "Actual" && p.messageType !== "Cancel" && Date.parse(p.ends || p.expires) > now());
+  const core = [
     opt("NWS hourly forecast", getJSON(pt.forecastGridData)), opt("NWS text forecast", getJSON(pt.forecast)),
     opt("NWS alerts", getJSON(`${API}/alerts/active?point=${lat},${lon}`)),
+  ];
+  const rest = [
     opt("alert areas for the map", getJSON(`${MS}/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query?where=1%3D1&outFields=prod_type&geometry=${env}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&maxAllowableOffset=0.005&returnGeometry=true&f=geojson`)),
     opt("map outlines", getJSON(TOPO)),
     Promise.all([1, 9, 17, 21, 22, 23, 24].map((l, i) => opt(`storm outlook day ${i + 1}`, getJSON(`${SPC}/${l}/query?where=1%3D1&outFields=${i < 3 ? "label,dn,valid" : "dn,idp_source"}${at(lat, lon)}`)))),
     Promise.all([0, 1, 2, 3, 4].map(l => opt(`flood outlook day ${l + 1}`, getJSON(`${ERO}/${l}/query?where=1%3D1&outFields=outlook,dn,valid_time${at(lat, lon)}`)))),
     Promise.all([1, 4, 8, 11, 14, 17, 20].map((l, i) => opt(`fire outlook day ${i + 1}`, getJSON(`${FIRE}/${l}/query?where=1%3D1&outFields=*${at(lat, lon)}`)))),
-  ]);
-  return { lat, lon, pt, grid: grid?.properties, fc: fc?.properties, alerts: alerts?.features.map(f => f.properties).filter(p => p.status === "Actual" && p.messageType !== "Cancel" && Date.parse(p.ends || p.expires) > now()), wwa, topo, spc, ero, fire, miss };
+  ];
+  const first = Promise.all(core); let done = false;
+  if (early) first.then(([g, f, a]) => { if (!done) early({ lat, lon, pt, grid: g?.properties, fc: f?.properties, alerts: active(a), wwa: null, topo: null, spc: [], ero: [], fire: [], miss: [], partial: true }); }).catch(console.error);
+  const [[grid, fc, alerts], [wwa, topo, spc, ero, fire]] = await Promise.all([first, Promise.all(rest)]); done = true;
+  return { lat, lon, pt, grid: grid?.properties, fc: fc?.properties, alerts: active(alerts), wwa, topo, spc, ero, fire, miss };
 }
 
 // ---------- turn the data into days, hazards and sentences
@@ -226,6 +235,7 @@ function build(d) {
   const flat = Object.entries(cells).flatMap(([k, r]) => r.map((c, i) => c && { k, i, ...c })).filter(Boolean).sort((a, b) => b.lv - a.lv || a.i - b.i), cap = s => s[0].toUpperCase() + s.slice(1);
   let head, S = [];
   if (al.length) head = `${al[0].event} ${al[0].on > now() ? "from " + time(al[0].on) : "until " + time(al[0].end)}`;
+  else if (d.partial) head = "Checking for hazards…";
   else if (flat.length) head = `${HZ[flat[0].k]} possible ${name(flat[0].i)}`;
   else head = d.alerts && !d.miss.length ? `No significant hazards through ${wd(6)}` : "Hazard check incomplete";
   if (!d.alerts) S.push("<span class=warn>NWS alerts could not be loaded, so check weather.gov for watches and warnings.</span>");
@@ -337,15 +347,20 @@ function show(d) {
   $("week").innerHTML = W.map(({ p, n }) => `<div class="day"><b>${esc(p.name)}</b>${icon(p.icon, p.shortForecast)}<div class="hi">${p.temperature}°</div><div class="lo">${p.isDaytime ? n ? `Low ${n.temperature}°` : "&nbsp;" : "Low"}</div>${esc(p.shortForecast)}<div class="pop">${Math.max(pop(p), pop(n))}% precip</div></div>`).join("") || bad;
   $("txt").innerHTML = W.map(({ p, n }) => `<div><h3>${esc(p.name)}</h3><p>${esc(p.detailedForecast || p.shortForecast)}</p>${n ? `<p><b>Night:</b> ${esc(n.detailedForecast || n.shortForecast)}</p>` : ""}</div>`).join("") || bad;
   $("foot").innerHTML = `${d.miss.length ? `<p class="warn">Could not be loaded: ${d.miss.map(esc).join(", ")}. Hazards from those sources may be missing.</p>` : ""}Sources: National Weather Service forecasts and alerts, NOAA Storm Prediction Center, NOAA Weather Prediction Center. Low, Moderate, High and Extreme are Blue Water Outlook levels based on these products. Follow official NWS warnings for safety decisions.`;
-  drawMap(d); shown = d; drawCharts(d, b); $("save").hidden = $("pdf").hidden = !!SNAP;
+  if (d.partial) { $("map").innerHTML = ""; $("key").textContent = "Loading the hazard map…"; } else drawMap(d);
+  $("gridbox").hidden = !!d.partial; shown = d; drawCharts(d, b); $("save").hidden = $("pdf").hidden = !!SNAP || !!d.partial;
 }
+let turn = 0;
 async function go(lat, lon, label, saved) {
-  say("Loading your local hazards…");
+  const me = ++turn; say("Loading your local weather…");
+  const named = d => { const r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); d.short = d.label.split(",")[0]; return d; };
   try {
-    const d = await load(lat, lon), r = d.pt.relativeLocation?.properties; d.label = label || (r ? `${r.city}, ${r.state}` : "Your location"); d.short = d.label.split(",")[0]; show(d);
+    const d = await load(lat, lon, x => { if (me === turn) { show(named(x)); say("Checking the storm, flood and fire outlooks…"); } });
+    if (me !== turn) return;                                // a newer search has started
+    show(named(d));
     say(SNAP ? SNAP.note : "");
     if (!SNAP && saved) try { localStorage.setItem("bwo-place", saved); } catch (e) {}
-  } catch (e) { console.error(e); $("out").hidden = $("save").hidden = $("pdf").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
+  } catch (e) { console.error(e); if (me !== turn) return; $("out").hidden = $("save").hidden = $("pdf").hidden = true; say("Couldn't load that location. The National Weather Service covers U.S. locations only. Please try again in a moment.", true); }
 }
 async function search(q, quiet) {
   if (!q.trim()) return; say("Finding that place…"); let g;
@@ -355,7 +370,7 @@ async function search(q, quiet) {
 }
 $("f").addEventListener("submit", e => { e.preventDefault(); search($("q").value); });
 $("geo").addEventListener("click", () => { if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true); say("Asking your browser for your location…");
-  navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000 }); });
+  navigator.geolocation.getCurrentPosition(p => go(p.coords.latitude, p.coords.longitude), () => say("Location wasn't shared. Enter a ZIP code or city instead.", true), { timeout: 10000, maximumAge: 600000 }); });
 $("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; redraw(true); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; redraw(); });
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
