@@ -311,11 +311,22 @@ async function search(q, quiet) {
   if (!SNAP && !quiet) try { history.replaceState(null, "", "?q=" + encodeURIComponent(q.trim()) + "#local"); } catch (e) {}
   await go(g.lat, g.lon, g.label, q.trim());
 }
-function locate() {
-  if (!navigator.geolocation) return say("This browser can't share a location. Enter a ZIP code or city.", true);
-  const me = ++turn; face(true); say("Asking your browser for your location…");
+function locate(auto, saved = "") {                         // auto: the page just opened; saved: the last place typed, used if there is no location
+  const instead = () => { if (saved) { $("q").value = saved; face(); search(saved, true); } else { face(); say("Enter a ZIP code or city to see your weather."); } };
+  if (!navigator.geolocation) return auto ? instead() : say("This browser can't share a location. Enter a ZIP code or city.", true);
+  const me = ++turn; face(true); say("Finding your location… You can also enter a ZIP code or city.");
+  if (saved) setTimeout(() => { if (me === turn) instead(); }, 8000);      // the location question was left unanswered
   navigator.geolocation.getCurrentPosition(p => { if (me === turn) go(p.coords.latitude, p.coords.longitude, "", "", true); },
-    () => { if (me !== turn) return; face(); say("Location wasn't shared. Enter a ZIP code or city instead.", true); }, { timeout: 10000, maximumAge: 600000 });
+    () => { if (me !== turn) return; if (auto) return instead(); face(); say("Location wasn't shared. Enter a ZIP code or city instead.", true); }, { timeout: 10000, maximumAge: 600000 });
+}
+// The page opens with the weather for the visitor's own location
+let begun = false;
+function begin() {
+  if (begun || SNAP || $("local").hidden) return; begun = true;
+  const q = (new URLSearchParams(location.search).get("q") || "").trim(); let saved = "";
+  if (q && !/\*\|/.test(q)) { $("q").value = q; face(); return search(q); }                       // a link to one place shows that place
+  try { saved = localStorage.getItem("bwo-place") || ""; } catch (e) {}
+  locate(true, saved);
 }
 $("q").addEventListener("input", () => { turn++; say(""); face(); });
 $("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").value.trim(); if (!q) locate(); else if (here && q === here.label) go(here.lat, here.lon, here.label); else search(q); });
@@ -352,15 +363,14 @@ const TABS = ["local", "national"];
 function openTab(id, focus) {
   for (const t of TABS) { const on = t === id, b = $("tab-" + t); $(t).hidden = !on; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }
 }
-const pickTab = (id, focus) => { openTab(id, focus); try { history.replaceState(null, "", "#" + id); } catch (e) {} };
+const pickTab = (id, focus) => { openTab(id, focus); begin(); try { history.replaceState(null, "", "#" + id); } catch (e) {} };
 for (const t of TABS) { $("tab-" + t).addEventListener("click", () => pickTab(t)); $("tab-" + t).addEventListener("keydown", e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); pickTab(TABS[1 - TABS.indexOf(t)], true); } }); }
-const fromHash = () => { const h = location.hash.slice(1); if (TABS.includes(h)) openTab(h); };
+const fromHash = () => { const h = location.hash.slice(1); if (TABS.includes(h)) { openTab(h); begin(); } };
 addEventListener("hashchange", fromHash);
 if (new URLSearchParams(location.search).get("q")) openTab("local");   // a shared place link opens the planner
 fromHash();
 if (SNAP) { $("q").value = SNAP.q; face(); for (const e of $("f").elements) e.disabled = true; search(SNAP.q); }
-else { const q = new URLSearchParams(location.search).get("q"); let place = (q || "").trim(); if (!place || /\*\|/.test(place)) try { place = localStorage.getItem("bwo-place") || ""; } catch (e) { place = ""; }      // no ZIP in the link: use the last one from this device
-  if (place) { $("q").value = place; face(); search(place, !q); } }
+else begin();
 }
 </script>
 </body>
