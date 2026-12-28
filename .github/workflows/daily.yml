@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       mirror: ${{ steps.mirror.outcome }}
-      alerts: ${{ steps.today.outputs.alerts || steps.week.outputs.alerts }}
+      alerts: ${{ steps.hazards.outputs.alerts || steps.week.outputs.alerts }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,10 +76,6 @@ jobs:
           for f in impacts.png impacts.svg impacts.json week.png week.svg week.json days3-7.png days3-7.json days8-14.png days8-14.json; do
             if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
           done
-      - name: Draw today's map
-        # Exit code 3 = the NWS alerts could not be confirmed (see getAlertsChecked in lib.mjs)
-        id: today
-        run: node render.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Today's map could not be built; keeping the previous one"; }
       - name: Draw the week-ahead map
         id: week
         run: node week.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Week-ahead map could not be built; keeping the previous one"; }
@@ -91,6 +87,12 @@ jobs:
         id: mirror
         continue-on-error: true
         run: python3 scripts/mirror_images.py docs/mirror
+      - name: Label the NWS hazards map (Today's Weather Hazards)
+        # Replaces the old 4-panel map (render.mjs no longer runs): saved as impacts.png, same address as before.
+        # Runs after the NOAA maps are copied, so it labels the same NWS map that was just saved.
+        # Exit code 3 = the NWS alerts could not be confirmed (see getAlertsChecked in lib.mjs)
+        id: hazards
+        run: node hazards.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Today's Weather Hazards could not be built; keeping the previous one"; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs

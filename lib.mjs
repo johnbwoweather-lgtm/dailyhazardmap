@@ -212,7 +212,7 @@ const INDEX_HTML = `<!DOCTYPE html>
 <title>BWO Weather Impacts</title>
 <style>body{margin:0;padding:16px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933}main{max-width:800px;margin:0 auto}
 img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}h2{font-size:18px;color:#0f2a3d;margin:18px 0 8px}p{font-size:13px;color:#5f6b78}</style></head>
-<body><main><h2>Today</h2><img class="map" data-src="impacts.png" alt="Map and summary of today's national weather impacts">
+<body><main><h2>Today's weather hazards</h2><img class="map" data-src="impacts.png" alt="NWS map of active watches, warnings and advisories, labeled, with what each means">
 <h2>Week ahead</h2><img class="map" data-src="week.png" alt="Map and day-by-day summary of weather hazards for the next seven days">
 <h2>Days 3–7</h2><img class="map" data-src="days3-7.png" alt="Days 3 to 7 hazards outlook map and summary">
 <h2>Days 8–14</h2><img class="map" data-src="days8-14.png" alt="Days 8 to 14 hazards outlook map and summary">
