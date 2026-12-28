@@ -67,8 +67,8 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
 <body>
 <div class="wrap">
   <div role="tablist" aria-label="Weather views">
-    <button type="button" role="tab" id="tab-national" aria-controls="national" aria-selected="false" tabindex="-1">National Briefing</button>
     <button type="button" role="tab" id="tab-local" aria-controls="local" aria-selected="true">My Local Weather</button>
+    <button type="button" role="tab" id="tab-national" aria-controls="national" aria-selected="false" tabindex="-1">National Briefing</button>
   </div>
   <div id="national" role="tabpanel" aria-labelledby="tab-national" hidden>
     <h1>BWO Daily Weather Briefing</h1>
@@ -385,7 +385,7 @@ $("dx").addEventListener("click", () => $("dlg").close());
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
 
 // ---------- tabs
-const TABS = ["national", "local"];
+const TABS = ["local", "national"];
 function openTab(id, focus) {
   for (const t of TABS) { const on = t === id, b = $("tab-" + t); $(t).hidden = !on; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }
 }
