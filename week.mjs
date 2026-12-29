@@ -1,16 +1,7 @@
-// BWO week-ahead weather hazards map (today + next 6 days)
+// BWO week-ahead weather hazards (today + next 6 days, including everything on the WPC Days 3-7 outlook): one map box per hazard
 //   node week.mjs                       -> live data, writes docs/week.png
 //   node week.mjs --fixtures DIR        -> saved JSON files instead (testing)
-import { geoCentroid, geoArea } from "d3-geo";
-import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs } from "./lib.mjs";
-
-// Biggest single polygon among features, so a tag lands on a real shape (not between scattered pieces)
-const biggestPart = (feats, gp) => { let best = null, ba = 0;
-  for (const f of feats) { const g = f && f.geometry; if (!g) continue;
-    for (const c of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) {
-      const p = { type: "Feature", geometry: { type: "Polygon", coordinates: c } }; const a = gp.area(p); if (a > ba) { ba = a; best = p; } } }
-  return best; };
-
+import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
@@ -54,9 +45,10 @@ async function load() {
   const fire = await Promise.all(FIRE_LAYERS.map((l, i) => g(`fire${i + 1}`, q(FIRE, l, "*"))));
   const wpcp = await g("wpcp", `${q(WPC37, 4, "label,start_date,end_date")}${BBOX}`);
   const wpct = await g("wpct", `${q(WPC37, 1, "label,start_date,end_date")}${BBOX}`);
+  const wpcw = await g("wpcw", `${q(WPC37, 7, "label,start_date,end_date")}${BBOX}`);
   const where = encodeURIComponent(`prod_type IN (${ALERT_TYPES.map(a => `'${a}'`).join(",")})`);
   const wwa = await getAlertsChecked(`${WWA}?where=${where}&outFields=prod_type,onset,ends,expiration${BBOX}${GEO}`, ALERT_TYPES, FIX);
-  return { spc, ero, fire, wpcp, wpct, wwa };
+  return { spc, ero, fire, wpcp, wpct, wpcw, wwa };
 }
 
 // ---------------------------------------------------------------- normalize into day-by-day events
@@ -69,6 +61,8 @@ const HZ = {
   wind: { title: "High winds", tag: "WIND", color: "#b8894a" },
   fire: { title: "Fire weather", tag: "FIRE", color: "#d9480f" },
   tropical: { title: "Tropical storms", tag: "TROPICAL", color: "#d7263d" },
+  warm: { title: "Unusual warmth", tag: "WARM", color: "#f08c00" },
+  coastal: { title: "High seas & waves", tag: "WAVES", color: "#8e44ad" },
 };
 const SPC_CAT = { MRGL: [1, "Marginal risk"], SLGT: [2, "Slight risk"], ENH: [3, "Enhanced risk"], MDT: [4, "Moderate risk"], HIGH: [5, "High risk"] };
 const ERO_CAT = [[/high/i, 4, "HIGH", "High risk"], [/moderate/i, 3, "MDT", "Moderate risk"], [/slight/i, 2, "SLGT", "Slight risk"], [/marginal/i, 1, "MRGL", "Marginal risk"]];
@@ -77,13 +71,15 @@ const WPC_P = {
   "Heavy Rain": ["flood", 1, "RAIN", "Heavy rain"], "Heavy Precipitation": ["flood", 1, "RAIN", "Heavy rain"],
   "Flooding Possible": ["flood", 1, "POSS", "Flooding possible"], "Flooding Likely": ["flood", 2, "LIKELY", "Flooding likely"],
   "Flooding Occurring or Imminent": ["flood", 3, "FLOODING", "Flooding occurring or imminent"],
-  "Heavy Snow": ["winter", 2, "SNOW", "Heavy snow"], "Freezing Rain": ["winter", 2, "ICE", "Freezing rain"], "Heavy Ice": ["winter", 3, "ICE", "Heavy ice"],
+  "Heavy Snow": ["winter", 2, "SNOW", "Heavy snow"], "Freezing Rain": ["winter", 2, "ICE", "Freezing rain"], "Heavy Ice": ["winter", 3, "ICE", "Heavy ice"], "Significant Waves": ["coastal", 1, "WAVES", "Significant waves"],
 };
 const WPC_T = {
   "Hazardous Cold": ["cold", 2, "COLD", "Hazardous cold"], "Frost/Freeze": ["cold", 1, "FREEZE", "Frost/freeze"],
   "Hazardous Heat": ["heat", 2, "HEAT", "Hazardous heat"], "Excessive Heat": ["heat", 3, "HEAT", "Excessive heat"],
-  "High Winds": ["wind", 2, "WIND", "High winds"],
+  "High Winds": ["wind", 2, "WIND", "High winds"], "Significant Waves": ["coastal", 1, "WAVES", "Significant waves"],
+  "Much Below Normal Temperatures": ["cold", 2, "COLD", "Much below normal temperatures"], "Much Above Normal Temperatures": ["warm", 1, "WARM", "Much above normal temperatures"],
 };
+const WPC_W = { "Critical Wildfire Risk": ["fire", 2, "FIRE", "Critical wildfire risk"] }; // drought is left off, as on the Days 3-7 map
 
 function events(data) {
   const ev = [], missing = [], low = new Set(); // low = hazards with only a Marginal risk: not shown, but not called "not expected" either
@@ -131,7 +127,7 @@ function events(data) {
     }
   });
   // WPC Days 3-7 hazards
-  for (const [fc, table, name] of [[data.wpcp, WPC_P, "WPC 3–7 day precipitation hazards"], [data.wpct, WPC_T, "WPC 3–7 day temperature hazards"]]) {
+  for (const [fc, table, name] of [[data.wpcp, WPC_P, "WPC 3–7 day precipitation hazards"], [data.wpct, WPC_T, "WPC 3–7 day temperature hazards"], [data.wpcw, WPC_W, "WPC 3–7 day wildfire risk"]]) {
     if (!fc) { missing.push(name); continue; }
     for (const f of clean(fc)) {
       const p = f.properties; const m = table[p.label]; if (!m || !p.start_date) continue;
@@ -162,8 +158,10 @@ const TEXT = {
   wind: ["", "Gusty winds; secure loose objects.", "Strong winds possible; secure loose objects.", "Damaging winds; travel may be difficult for high-profile vehicles.", "Extreme, damaging winds."],
   fire: ["", "Elevated fire weather; avoid outdoor burning.", "Critical fire weather; fires could spread quickly.", "Extremely critical fire weather."],
   tropical: ["", "", "Tropical storm conditions possible.", "Tropical storm or hurricane conditions expected.", "Hurricane conditions expected. Follow local officials."],
+  warm: ["", "Temperatures well above normal for the season."],
+  coastal: ["", "Rough seas and large waves possible."],
 };
-const ORDER = ["tropical", "severe", "flood", "winter", "cold", "heat", "wind", "fire"];
+const ORDER = ["tropical", "severe", "flood", "winter", "cold", "heat", "wind", "fire", "warm", "coastal"];
 
 function summarize(ev) {
   const out = [];
@@ -171,9 +169,10 @@ function summarize(ev) {
     const e = ev.filter(x => x.hz === hz); if (!e.length) continue;
     const cells = [...Array(7)].map((_, i) => { const d = e.filter(x => x.idx === i); return d.length ? d.reduce((m, x) => x.level > m.level ? x : m) : null; });
     const peak = cells.reduce((m, c) => c && (!m || c.level > m.level) ? c : m, null);
-    const peakStates = statesOf(e.filter(x => x.idx === peak.idx && x.level === peak.level).map(x => x.f), 0.15);
+    const peakStates = statesOf(e.filter(x => x.idx === peak.idx && x.long === peak.long).map(x => x.f), 0.01);
     const dayIdxs = cells.map((c, i) => c ? i : -1).filter(i => i >= 0);
-    out.push({ hz, cells, peak, peakStates, states: statesOf([...new Set(e.map(x => x.f))]), days: dayRanges(dayIdxs), text: TEXT[hz][Math.min(peak.level, TEXT[hz].length - 1)] || "" });
+    out.push({ hz, cells, peak, peakStates, // every named hazard counts on its own, so a big area in one region doesn't hide smaller ones elsewhere
+      states: [...new Set([...peakStates, ...[...new Set(e.map(x => x.long))].flatMap(l => statesOf(e.filter(x => x.long === l).map(x => x.f), 0.08))])].sort(), days: dayRanges(dayIdxs), text: TEXT[hz][Math.min(peak.level, TEXT[hz].length - 1)] || "" });
   }
   return out;
 }
@@ -186,45 +185,89 @@ function dayRanges(ix) {
 }
 
 // ---------------------------------------------------------------- draw
-function draw(rows, ev, missing, low) {
-  const W = 1200, MAP_TOP = 96, MAP_H = 610;
-  const gp = makeProjection(W, MAP_TOP, MAP_H);
-  const op = lv => Math.min(0.55, 0.1 + 0.09 * lv);
+const titleCase = t => t.replace(/\b\w+/g, (w, i) => i && /^(of|or|and|to|in|the)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1));
+const shortName = t => titleCase(t.replace(/^(.*) risk of flash flooding$/i, "$1 flood risk").replace(/^(\d+%) chance of (critical )?/i, "$1 ").replace(/^(Marginal|Slight|Enhanced|Moderate|High) risk$/i, "$1 severe risk"));
+const mdRanges = ix => { const out = []; for (const i of [...ix].sort((a, b) => a - b)) { const l = out[out.length - 1]; if (l && i === l[1] + 1) l[1] = i; else out.push([i, i]); }
+  return out.map(([a, b]) => a === b ? DAYS[a].md : `${DAYS[a].md}–${DAYS[b].md}`).join(", "); };
 
-  // Map: every hazard area for the week, weakest first so the strongest sit on top
-  const DRAW = ["wind", "cold", "heat", "fire", "winter", "flood", "severe", "tropical"];
-  const drawn = new Set(), areas = new Map(); let layers = "";
-  const sorted = ev.slice().sort((a, b) => DRAW.indexOf(a.hz) - DRAW.indexOf(b.hz) || a.level - b.level);
-  for (const x of sorted) {
-    const key = x.hz + "|" + x.level + "|" + JSON.stringify(x.f.geometry.coordinates).length + "|" + geoArea(x.f).toFixed(8);
-    if (drawn.has(key)) continue; drawn.add(key); // same shape on several days: draw once
-    const d = gp(x.f); if (!d) continue;
-    const c = HZ[x.hz].color;
-    if (x.f.properties.prod_type) { // NWS alerts come county by county: collect them so only the outside edge is drawn
-      const k = x.hz + "|" + x.level; if (!areas.has(k)) { areas.set(k, { c, level: x.level, d: "" }); layers += `<!--${k}-->`; }
-      areas.get(k).d += d; continue;
-    }
-    layers += `<path d="${d}" fill="${c}" fill-opacity="${op(x.level)}" stroke="${c}" stroke-width="1" stroke-opacity="0.8"/>`;
+function draw(rows, ev, missing, low) {
+  const W = 1200, MAP_TOP = 96;
+  let top = MAP_TOP;
+  const major = r => r.peak.level >= 3;
+
+  // Significant threat banner: only the days and states where the named (peak) hazard applies
+  let alertSvg = "";
+  const majors = rows.filter(major).map(r => { const m = ev.filter(x => x.hz === r.hz && x.long === r.peak.long);
+    return { r, text: `${r.peak.long.replace(/^(Slight|Enhanced|Moderate|High) risk$/, "$1 risk of severe storms").toUpperCase()}: ${listStates(statesOf(m.map(x => x.f), 0.01), 8)} · ${dayRanges([...new Set(m.map(x => x.idx))].sort((a, b) => a - b))}` }; });
+  if (majors.length) {
+    const bh = 46 + majors.length * 26;
+    alertSvg = `<g><rect x="20" y="${top}" width="${W - 40}" height="${bh}" rx="8" fill="#fff" stroke="#e00000" stroke-width="4"/>
+      <text x="40" y="${top + 30}" font-size="18" font-weight="700" fill="#c00000">⚠ SIGNIFICANT THREAT</text>
+      ${majors.map((m, k) => `<rect x="40" y="${top + 46 + k * 26}" width="14" height="14" rx="2" fill="${HZ[m.r.hz].color}"/><text x="64" y="${top + 58 + k * 26}" font-size="${m.text.length > 95 ? 14 : m.text.length > 80 ? 15.5 : 17}" font-weight="700" fill="#1f2933">${esc(m.text)}</text>`).join("")}</g>`;
+    top += bh + 12;
   }
-  for (const [k, { c, level, d }] of areas) {
-    const s = op(level) + 0.12, t = "#" + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * s).toString(16).padStart(2, "0")).join("");
-    layers = layers.replace(`<!--${k}-->`, `<g opacity="0.88"><path d="${d}" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="${t}" stroke="${t}" stroke-width="1.3" stroke-linejoin="round"/></g>`);
+
+  // Boxes: one zoomed map per hazard, most significant first (up to 6), same look as the extended outlooks
+  const rank = r => (major(r) ? 1000 : 0) + r.peak.level * 100 + (ORDER.length - ORDER.indexOf(r.hz));
+  const shown = rows.slice().sort((a, b) => rank(b) - rank(a)).slice(0, 6), rest = rows.filter(r => !shown.includes(r));
+  const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
+  const op = lv => Math.min(0.85, 0.2 + 0.15 * lv);
+  let panels = "";
+  for (const row of boxRows(shown, r => r.hz)) {
+    const pw = (W - 40 - GAP * (row.length - 1)) / row.length, y = top;
+    row.forEach((r, k) => {
+      const x = 20 + k * (pw + GAP), c = HZ[r.hz].color, evs = ev.filter(e => e.hz === r.hz);
+      const gp = boxPath([...new Set(evs.map(e => e.f))], x, y + HEAD, pw, PH - HEAD);
+      const tint = lv => "#" + [1, 3, 5].map(i => Math.round(255 - (255 - parseInt(c.slice(i, i + 2), 16)) * op(lv)).toString(16).padStart(2, "0")).join("");
+      // Areas of the same level are joined, so only their outside edge is drawn; strongest on top
+      const levels = [...new Set(evs.map(e => e.level))].sort((a, b) => a - b);
+      const shapes = levels.map(lv => { const d = [...new Set(evs.filter(e => e.level === lv).map(e => gp(e.f)).filter(Boolean))].join(""), t = tint(lv);
+        return d ? `<g opacity="0.9"><path d="${d}" fill="${c}" stroke="${c}" stroke-width="3" stroke-linejoin="round"/><path d="${d}" fill="${t}" stroke="${t}" stroke-width="0.8" stroke-linejoin="round"/></g>` : ""; }).join("");
+      // Labels: hazard name + dates. Nearby pieces of the same hazard share one label.
+      const groups = [], byName = new Map();
+      for (const e of evs) { if (!byName.has(e.long)) byName.set(e.long, new Map()); const m = byName.get(e.long); if (!m.has(e.f)) m.set(e.f, { level: e.level, ix: new Set() }); m.get(e.f).ix.add(e.idx); }
+      for (const [long, m] of byName) { const parts = [];
+        for (const [f, { level, ix }] of m) { const g = f.geometry;
+          for (const pc of g.type === "Polygon" ? [g.coordinates] : g.coordinates) { const part = { type: "Feature", geometry: { type: "Polygon", coordinates: pc } };
+            const ar = gp.area(part), [cx, cy] = gp.centroid(part); if (isFinite(cx) && ar > 3) parts.push({ long, level, ix, ar, cx, cy }); } }
+        parts.sort((a, b) => b.ar - a.ar); const mine = [];
+        for (const q of parts) { const g = mine.find(g => Math.hypot(g.cx - q.cx, g.cy - q.cy) < 95); if (g) { q.ix.forEach(i => g.ix.add(i)); g.sum += q.ar; } else mine.push({ ...q, ix: new Set(q.ix), sum: q.ar }); }
+        groups.push(...mine.filter((g, i) => g.sum >= 120 || !i)); }
+      // the biggest area of every hazard name first, then the rest
+      const first = new Set(); for (const g of groups.slice().sort((a, b) => b.sum - a.sum)) if (![...first].some(h => h.long === g.long)) first.add(g);
+      groups.sort((a, b) => first.has(b) - first.has(a) || b.level - a.level || b.sum - a.sum);
+      const placed = []; let labels = ""; const L0 = y + HEAD + 4, L1 = y + PH - 40;
+      for (const g of groups) {
+        if (placed.length >= (row.length === 1 ? 14 : 11)) break;
+        const name = shortName(g.long), md = mdRanges(g.ix), bw = Math.max(name.length, md.length) * 7.6 + 8, bh = 32; let spot = null;
+        for (const [dx, dy] of [[0, 0], [0, -34], [0, 34], [bw * 0.6, 0], [-bw * 0.6, 0], [bw * 0.6, -34], [bw * 0.6, 34], [-bw * 0.6, -34], [-bw * 0.6, 34], [0, -68], [0, 68]]) {
+          const bx = Math.min(Math.max(g.cx + dx - bw / 2, x + 4), x + pw - bw - 4), by = Math.min(Math.max(g.cy + dy - bh / 2, L0), L1 - bh);
+          if (!placed.some(q => bx < q[0] + q[2] && q[0] < bx + bw && by < q[1] + q[3] && q[1] < by + bh)) { spot = [bx, by]; break; }
+        }
+        if (!spot) continue; placed.push([...spot, bw, bh]); const tx = spot[0] + bw / 2;
+        labels += `<g font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" font-size="12.5" fill="#0f2a3d"><text x="${tx}" y="${spot[1] + 13}">${esc(name)}</text><text x="${tx}" y="${spot[1] + 28}">${esc(md)}</text></g>`;
+      }
+      const kw = levels.length * 18 + 160;
+      const key = levels.length > 1 ? `<rect x="${x + 8}" y="${y + PH - 32}" width="${kw}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${levels.map((lv, i) => `<rect x="${x + 16 + i * 18}" y="${y + PH - 26}" width="14" height="12" rx="2" fill="${tint(lv)}" stroke="${c}" stroke-width="1.5"/>`).join("")}<text x="${x + 22 + levels.length * 18}" y="${y + PH - 15.5}" font-size="12" fill="#1f2933">Darker = higher risk</text>` : "";
+      panels += `<g>
+        <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
+        <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
+        <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
+        <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
+        <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(r.days.toUpperCase())}</text>
+        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(listStates(r.states, row.length === 1 ? 16 : 9))}</text>
+        <clipPath id="clip-${r.hz}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
+        <g clip-path="url(#clip-${r.hz})"><path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>${shapes}
+        <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/><path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>${labels}</g>${key}</g>`;
+    });
+    top += PH + GAP;
   }
-  // Tags at each hazard's peak area: "SEVERE · TUE"
-  const tags = []; let tagSvg = "";
-  for (const r of rows) {
-    const peakFeats = ev.filter(x => x.hz === r.hz && x.idx === r.peak.idx && x.level === r.peak.level).map(x => x.f);
-    const big = biggestPart(peakFeats, gp); if (!big) continue;
-    const pt = gp.centroid(big); if (!pt || isNaN(pt[0])) continue;
-    const label = `${HZ[r.hz].tag} · ${r.peak.idx === 0 ? "TODAY" : DAYS[r.peak.idx].short.toUpperCase()}`;
-    const w = label.length * 8.6 + 20; let x = Math.max(30, Math.min(W - 30 - w, pt[0] - w / 2)), y = pt[1] - 14;
-    while (tags.some(t => Math.abs(t.x - x) < (t.w + w) / 2 && Math.abs(t.y - y) < 28)) y += 30;
-    tags.push({ x: x + w / 2, y, w });
-    tagSvg += `<g><rect x="${x}" y="${y}" width="${w}" height="26" rx="13" fill="${HZ[r.hz].color}" stroke="#fff" stroke-width="2"/><text x="${x + w / 2}" y="${y + 18}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${esc(label)}</text></g>`;
-  }
+  if (!shown.length) { const gp = makeProjection(W, top, 470);
+    panels += `<rect x="20" y="${top}" width="${W - 40}" height="470" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`; top += 470 + GAP; }
+  if (rest.length) { panels += `<text x="30" y="${top + 6}" font-size="15" fill="#5f6b78">Also this week (not mapped): ${esc(rest.map(r => HZ[r.hz].title).join(" · "))}. Details below.</text>`; top += 22; }
 
   // Timeline grid
-  const GT = MAP_TOP + MAP_H + 18, LBL = 250, colW = (W - 60 - LBL) / 7, RH = 44;
+  const GT = top + 8, LBL = 250, colW = (W - 60 - LBL) / 7, RH = 44;
   let grid = `<text x="30" y="${GT + 22}" font-size="18" font-weight="700" fill="#0f2a3d">Day by day</text>`;
   DAYS.forEach((d, i) => {
     const x = 30 + LBL + i * colW + colW / 2;
@@ -285,13 +328,8 @@ function draw(rows, ev, missing, low) {
 <text x="30" y="46" font-size="32" font-weight="700" fill="#fff">Week Ahead Weather Hazards</text>
 <text x="30" y="74" font-size="18" fill="#b9def2">${esc(range)}</text>
 <text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">NOAA outlooks &amp; NWS alerts as of ${esc(time)} CT</text>
-<rect x="20" y="${MAP_TOP}" width="${W - 40}" height="${MAP_H}" rx="10" fill="#dbe9f5"/>
-<path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>
-<g>${layers}</g>
-<path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>
-<path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.1"/>
-${tagSvg}
-<text x="${W - 34}" y="${MAP_TOP + MAP_H - 14}" text-anchor="end" font-size="13" fill="#5f6b78">All hazard areas for the next 7 days · darker = higher risk</text>
+${alertSvg}
+${panels}
 ${grid}
 ${cards}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Days 4–7 have lower confidence and may change. Sources: NOAA Storm Prediction Center, Weather Prediction Center, National Weather Service.</text>
@@ -302,7 +340,7 @@ ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="7
 
 // ---------------------------------------------------------------- main
 const data = await load();
-const allNull = [...data.spc, ...data.ero, ...data.fire, data.wpcp, data.wpct, data.wwa].every(x => !x);
+const allNull = [...data.spc, ...data.ero, ...data.fire, data.wpcp, data.wpct, data.wpcw, data.wwa].every(x => !x);
 if (allNull) { console.error("All NOAA sources failed - keeping the previous image."); process.exit(1); }
 const { ev, missing, low } = events(data);
 const rows = summarize(ev);
