@@ -53,7 +53,7 @@ const KINDS = [
   ["wind", "Strong winds", /Wind|Dust/, t => /Dust Storm|Blowing Dust/.test(t) ? "Blowing dust can drop visibility to near zero. Pull off the road if caught in it." : /High Wind|Extreme/.test(t) ? "Damaging winds possible. Secure loose objects; travel may be difficult for high-profile vehicles." : "Gusty winds. Secure loose objects and use care driving."],
   ["coastal", "Coastal flooding & surf", /Coastal|Lakeshore|Surf|Rip Current|Beach/, t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected. Stay away from the water's edge." : /Watch/.test(t) ? "Coastal flooding is possible." : "Rough surf, rip currents or minor coastal flooding. Swim only near lifeguards."],
   ["fire", "Fire weather", /Red Flag|Fire Weather/, t => /Red Flag/.test(t) ? "Dry air and wind could make fires spread quickly. Avoid outdoor burning." : "Fire danger could rise soon. Avoid outdoor burning."],
-  ["air", "Fog, smoke & air quality", /Fog|Smoke|Air Quality|Ash/, t => /Fog/.test(t) ? "Visibility under a quarter mile at times. Slow down and use low beams." : "Poor air quality. Sensitive groups should limit time outdoors."],
+  ["air", "Smoke & air quality", /Fog|Smoke|Air Quality|Ash/, t => /Fog/.test(t) ? "Visibility under a quarter mile at times. Slow down and use low beams." : "Poor air quality. Sensitive groups should limit time outdoors."],
 ];
 const kindOf = t => (KINDS.find(k => k[2].test(t)) || [null])[0];
 
@@ -112,9 +112,9 @@ function findAreas(img) {
   return { areas, block, w, h };
 }
 
-// Left off the labels, key and cards on purpose: coastal flood and surf alerts, and ocean (marine) alerts.
+// Left off the labels, key and cards on purpose: coastal flood and surf alerts, dense fog alerts, and ocean (marine) alerts.
 // They stay visible on the NWS map itself.
-const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal";
+const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || /^Dense Fog/.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {
   const types = PALETTE[k].types.filter(t => !SKIP(t));
@@ -131,8 +131,7 @@ function cardsFrom(fc) {
   const types = [...byType.keys()].sort((a, b) => rankOf(a) - rankOf(b)), cards = [];
   const st = t => listStates(statesOf(byType.get(t), 0.01), 6);
   for (const [key, title, , say] of KINDS) {
-    if (key === "coastal") continue; // coastal flood and surf alerts are left off on purpose
-    const mine = types.filter(t => kindOf(t) === key); if (!mine.length) continue;
+    const mine = types.filter(t => kindOf(t) === key && !SKIP(t)); if (!mine.length) continue;
     // states: only where the named (most serious) alert applies; the other alerts list their own states under "Also"
     cards.push({ key, title, level: mine[0], color: colorOf(mine[0]), rank: rankOf(mine[0]), states: statesOf(byType.get(mine[0]), 0.01), text: say(mine[0]), also: mine.slice(1).map(t => `${t} (${st(t)})`) });
   }
@@ -198,7 +197,8 @@ function draw(img, found, fc, now) {
 
   // Impact cards
   const CT = keyEnd + 16, colW = (W - 60 - 24) / 2, py = [CT, CT]; let cardSvg = "";
-  const list = cards.length ? cards : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
+  // Only left-off alerts (fog, coastal) are in effect: say so instead of a false "nothing active"
+  const list = cards.length ? cards : active && active.size ? [{ title: "No major land hazards", level: "", states: [], text: "Only fog or coastal alerts are in effect for the lower 48 right now. See weather.gov for details.", color: "#5aa95a", also: [] }] : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
   for (const it of list) {
     const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (colW + 24), y = py[col];
     const where = it.states.length ? wrap(listStates(it.states, 14), 60) : [], lines = wrap(it.text, 56);
