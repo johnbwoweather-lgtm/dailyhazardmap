@@ -133,7 +133,8 @@ function cardsFrom(fc) {
   for (const [key, title, , say] of KINDS) {
     if (key === "coastal") continue; // coastal flood and surf alerts are left off on purpose
     const mine = types.filter(t => kindOf(t) === key); if (!mine.length) continue;
-    cards.push({ key, title, level: mine[0], color: colorOf(mine[0]), rank: rankOf(mine[0]), states: statesOf(mine.flatMap(t => byType.get(t)), 0.01), text: say(mine[0]), also: mine.slice(1).map(t => `${t} (${st(t)})`) });
+    // states: only where the named (most serious) alert applies; the other alerts list their own states under "Also"
+    cards.push({ key, title, level: mine[0], color: colorOf(mine[0]), rank: rankOf(mine[0]), states: statesOf(byType.get(mine[0]), 0.01), text: say(mine[0]), also: mine.slice(1).map(t => `${t} (${st(t)})`) });
   }
   return { types, cards: cards.sort((a, b) => a.rank - b.rank) };
 }
