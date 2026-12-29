@@ -62,7 +62,7 @@ async function load() {
 // ---------------------------------------------------------------- normalize into day-by-day events
 const HZ = {
   severe: { title: "Severe storms", tag: "SEVERE", color: "#e8a800" },
-  flood: { title: "Heavy rain & flooding", tag: "FLOODING", color: "#1f8fcf" },
+  flood: { title: "Heavy rain & flooding", tag: "FLOODING", color: "#146c2e" },
   winter: { title: "Winter weather", tag: "WINTER", color: "#5b7fd6" },
   cold: { title: "Hazardous cold", tag: "COLD", color: "#3fb7c9" },
   heat: { title: "Hazardous heat", tag: "HEAT", color: "#e4572e" },
