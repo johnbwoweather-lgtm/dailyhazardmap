@@ -53,13 +53,12 @@ svg text{font-family:Inter,Arial,sans-serif}
 .sec{max-width:860px;margin:22px auto 0;border:1px solid #e2e5e9;padding:14px 16px 4px}.sec h2{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #e2e5e9}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;align-items:start}.mc{border:1px solid #e2e5e9;border-left:4px solid var(--c)}.mc.wide{grid-column:1/-1}.mc{scroll-margin-top:12px}.mc h3{margin:0;padding:8px 10px;background:#f7f8fa;border-bottom:1px solid #e2e5e9;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:#1f2933}.mc .pic{border:0;border-radius:0;padding:0;margin:0;width:100%}
 @media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}.sec{padding:12px 10px 2px}}
-.jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}.jump button{height:44px;background:#fff;color:var(--navy);font-weight:normal}
 button.pic{display:block;width:100%;height:auto;padding:0;border:1px solid var(--rule);border-radius:6px;background:#fff;overflow:hidden;cursor:zoom-in;color:var(--ink);font:14px/1.35 Arial,sans-serif;text-align:left}
 .pic img{display:block;width:100%;height:auto}
 dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding:0;border:0;border-radius:8px;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0b1b2ecc}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule)}.dh div{display:flex;gap:8px;flex:none}
 .db{flex:1;overflow:auto;text-align:center}.db img{max-width:100%;max-height:100%;vertical-align:top}.db.full img{max-width:none;max-height:none;width:max(1400px,100%)}
-@media print{[role=tablist],.jump{display:none!important}}
+@media print{[role=tablist]{display:none!important}}
 </style>
 </head>
 <body>
@@ -71,7 +70,6 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
   <div id="national" role="tabpanel" aria-labelledby="tab-national" hidden>
     <h1>BWO Daily Weather Briefing</h1>
     <div class="sub" id="nsub"></div>
-    <div class="jump" id="jump"></div>
     <div id="nmaps"></div>
     <div class="foot">Sources: NOAA Storm Prediction Center, Weather Prediction Center, Climate Prediction Center, National Water Center and National Weather Service. Select any map to enlarge it. Follow official NWS warnings for safety decisions.</div>
   </div>
@@ -347,11 +345,9 @@ const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // wh
 const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg") : SITE + (mirror ? "mirror/" : "") + f + "?h=" + Math.floor(Date.now() / 3e5);
 const picture = (f, t, mirror) => `<button type="button" class="pic" data-t="${esc(t)}" data-s="${esc(src(f, mirror))}"><img src="${esc(src(f, mirror))}" alt="${esc(t)}"${mirror ? ' loading="lazy"' : ""}></button>`;
 $("nsub").textContent = SNAP ? "Review copy: maps saved Wednesday, December 23, 2026, 7:54 PM CT" : new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-$("jump").innerHTML = BWO.map(([id, t]) => `<button type="button" data-go="n-${id}">${t}</button>`).join("");
 const bwo = (id, col) => { const [, , f, t] = BWO.find(x => x[0] === id); return `<div class="mc wide" id="n-${id}" style="--c:${col}">${picture(f, t)}</div>`; };
 const noaa = ([h, col, m, own = []]) => `<section class="sec" style="--c:${col}"><h2>${esc(h)}</h2><div class="cards">${m.map(([f, t, half]) => `<div class="mc${half ? "" : " wide"}"><h3>${esc(t)}</h3>${picture(f, `${h} · ${t}`, true)}</div>`).join("")}${own.map(id => bwo(id, col)).join("")}</div></section>`;
 $("nmaps").innerHTML = ["hazards", "week"].map(id => `<section class="sec"><div class="cards">${bwo(id, "#0277bd")}</div></section>`).join("") + NOAA.map(noaa).join("");
-$("jump").addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) $(b.dataset.go).scrollIntoView(); });
 const zoom = on => { $("db").classList.toggle("full", on); $("dz").textContent = on ? "Fit to screen" : "Zoom in"; };
 $("nmaps").addEventListener("click", e => { const b = e.target.closest(".pic"); if (!b) return; $("dt").textContent = b.dataset.t; $("db").innerHTML = `<img src="${esc(b.dataset.s)}" alt="${esc(b.dataset.t)}">`; zoom(false); $("dlg").showModal(); });
 $("dz").addEventListener("click", () => zoom(!$("db").classList.contains("full")));

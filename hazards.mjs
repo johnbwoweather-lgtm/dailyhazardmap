@@ -112,9 +112,10 @@ function findAreas(img) {
   return { areas, block, w, h };
 }
 
-// Left off the labels, key and cards on purpose: coastal flood and surf alerts, dense fog alerts, and ocean (marine) alerts.
+// Left off the labels, key and cards on purpose: coastal flood and surf alerts, dense fog alerts, wind advisories
+// (High Wind Warnings and Watches are kept), and ocean (marine) alerts.
 // They stay visible on the NWS map itself.
-const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || /^Dense Fog/.test(t);
+const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || /^Dense Fog|^(Lake )?Wind Advisory$/.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {
   const types = PALETTE[k].types.filter(t => !SKIP(t));
@@ -197,8 +198,8 @@ function draw(img, found, fc, now) {
 
   // Impact cards
   const CT = keyEnd + 16, colW = (W - 60 - 24) / 2, py = [CT, CT]; let cardSvg = "";
-  // Only left-off alerts (fog, coastal) are in effect: say so instead of a false "nothing active"
-  const list = cards.length ? cards : active && active.size ? [{ title: "No major land hazards", level: "", states: [], text: "Only fog or coastal alerts are in effect for the lower 48 right now. See weather.gov for details.", color: "#5aa95a", also: [] }] : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
+  // Only left-off alerts (fog, wind advisories, coastal) are in effect: say so instead of a false "nothing active"
+  const list = cards.length ? cards : active && active.size ? [{ title: "No major land hazards", level: "", states: [], text: "Only wind advisories, fog or coastal alerts are in effect for the lower 48 right now. See weather.gov for details.", color: "#5aa95a", also: [] }] : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
   for (const it of list) {
     const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (colW + 24), y = py[col];
     const where = it.states.length ? wrap(listStates(it.states, 14), 60) : [], lines = wrap(it.text, 56);
