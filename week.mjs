@@ -1,7 +1,7 @@
 // BWO week-ahead weather hazards (today + next 6 days, including everything on the WPC Days 3-7 outlook): one map box per hazard
 //   node week.mjs                       -> live data, writes docs/week.png
 //   node week.mjs --fixtures DIR        -> saved JSON files instead (testing)
-import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
@@ -236,17 +236,8 @@ function draw(rows, ev, missing, low) {
       // the biggest area of every hazard name first, then the rest
       const first = new Set(); for (const g of groups.slice().sort((a, b) => b.sum - a.sum)) if (![...first].some(h => h.long === g.long)) first.add(g);
       groups.sort((a, b) => first.has(b) - first.has(a) || b.level - a.level || b.sum - a.sum);
-      const placed = []; let labels = ""; const L0 = y + HEAD + 4, L1 = y + PH - 40;
-      for (const g of groups) {
-        if (placed.length >= (row.length === 1 ? 14 : 11)) break;
-        const name = shortName(g.long), md = mdRanges(g.ix), bw = Math.max(name.length, md.length) * 7.6 + 8, bh = 32; let spot = null;
-        for (const [dx, dy] of [[0, 0], [0, -34], [0, 34], [bw * 0.6, 0], [-bw * 0.6, 0], [bw * 0.6, -34], [bw * 0.6, 34], [-bw * 0.6, -34], [-bw * 0.6, 34], [0, -68], [0, 68]]) {
-          const bx = Math.min(Math.max(g.cx + dx - bw / 2, x + 4), x + pw - bw - 4), by = Math.min(Math.max(g.cy + dy - bh / 2, L0), L1 - bh);
-          if (!placed.some(q => bx < q[0] + q[2] && q[0] < bx + bw && by < q[1] + q[3] && q[1] < by + bh)) { spot = [bx, by]; break; }
-        }
-        if (!spot) continue; placed.push([...spot, bw, bh]); const tx = spot[0] + bw / 2;
-        labels += `<g font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" font-size="12.5" fill="#0f2a3d"><text x="${tx}" y="${spot[1] + 13}">${esc(name)}</text><text x="${tx}" y="${spot[1] + 28}">${esc(md)}</text></g>`;
-      }
+      const labels = placeLabels(groups.map(g => ({ cx: g.cx, cy: g.cy, name: shortName(g.long), md: mdRanges(g.ix) })),
+        [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 40], row.length === 1 ? 14 : 11);
       const kw = levels.length * 18 + 160;
       const key = levels.length > 1 ? `<rect x="${x + 8}" y="${y + PH - 32}" width="${kw}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${levels.map((lv, i) => `<rect x="${x + 16 + i * 18}" y="${y + PH - 26}" width="14" height="12" rx="2" fill="${tint(lv)}" stroke="${c}" stroke-width="1.5"/>`).join("")}<text x="${x + 22 + levels.length * 18}" y="${y + PH - 15.5}" font-size="12" fill="#1f2933">Darker = higher risk</text>` : "";
       panels += `<g>

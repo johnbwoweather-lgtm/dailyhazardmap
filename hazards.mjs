@@ -115,8 +115,8 @@ function findAreas(img) {
 // Left off the labels, key and cards on purpose. They stay visible on the NWS map itself.
 //   ocean (marine) alerts; coastal flood and surf alerts; dense fog; frost and freeze; air quality;
 //   wind advisories and High Wind Watches (High Wind Warnings are kept);
-//   flood watches, advisories and statements (Flood and Flash Flood Warnings are kept)
-const LEFT_OFF = /^Dense Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^(Flash )?Flood (Watch|Advisory|Statement)$/;
+//   every flood alert except Flash Flood Warnings
+const LEFT_OFF = /^Dense Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^Flood |^Flash Flood Watch$/;
 const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || LEFT_OFF.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {

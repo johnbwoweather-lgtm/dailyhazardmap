@@ -193,6 +193,43 @@ export function boxPath(feats, x, y, w, h) {
     .fitExtent([[x + 10, y + 6], [x + w - 10, y + h - 8]], { type: "MultiPoint", coordinates: box }));
 }
 
+// ---------- labels on the box maps
+// Puts each label (name over dates) beside its area, off the color shading when there is room, with a pointer line back to it.
+// items: { cx, cy, name, md, ink } most important first; shapes: svg path data of everything shaded; box: [x, y, w, h] labels may use
+export function placeLabels(items, shapes, box, max) {
+  const [x, y, w, h] = box.map(Math.round), placed = [], lines = []; let out = "";
+  // picture of the shaded areas, to see which spots are covered
+  const img = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"><path d="${shapes}" stroke="#000" stroke-width="3"/></svg>`).render(), px = img.pixels;
+  const shaded = (a, b) => { a = Math.round(a - x); b = Math.round(b - y); return a >= 0 && b >= 0 && a < w && b < h && px[(b * w + a) * 4 + 3] > 100; };
+  const share = (x0, y0, bw, bh) => { let n = 0, hit = 0; for (let b = y0; b <= y0 + bh; b += 4) for (let a = x0; a <= x0 + bw; a += 4) { n++; hit += shaded(a, b); } return hit / n; };
+  const hits = ([x1, y1, x2, y2], [bx, by, bw, bh]) => { const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3); for (let i = 0; i <= n; i++) { const a = x1 + (x2 - x1) * i / n, b = y1 + (y2 - y1) * i / n; if (a > bx && a < bx + bw && b > by && b < by + bh) return true; } return false; };
+  const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const cross = (l, m) => { const [a, b, c, d] = [[l[0], l[1]], [l[2], l[3]], [m[0], m[1]], [m[2], m[3]]]; return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0; };
+  for (const it of items) {
+    if (placed.length >= max) break;
+    // the pointer must end on the shading: use the middle of the area, or the nearest shaded spot to it
+    let ax = it.cx, ay = it.cy;
+    if (!shaded(ax, ay)) search: for (let r = 2; r <= 60; r += 2) for (let i = 0; i < 24; i++) { const t = i * Math.PI / 12, a = it.cx + r * Math.cos(t), b = it.cy + r * Math.sin(t); if (shaded(a, b)) { ax = a; ay = b; break search; } }
+    if (ax < x || ay < y || ax > x + w || ay > y + h) continue;
+    const bw = Math.max(it.name.length, it.md.length) * 7.6 + 8, bh = 32; let best = null;
+    for (let r = 0; r <= 190; r += r < 40 ? 20 : 12) for (let i = 0; i < (r ? 24 : 1); i++) {
+      // distance is measured from the label's edge, so wide labels can sit right beside an area
+      const t = i * Math.PI / 12, c = Math.cos(t), v = Math.sin(t), bx = ax + c * (r + (r ? Math.abs(c) * bw / 2 : 0)) - bw / 2, by = ay + v * (r + (r ? Math.abs(v) * bh / 2 : 0)) - bh / 2;
+      if (bx < x + 4 || by < y + 2 || bx + bw > x + w - 4 || by + bh > y + h) continue;
+      if (placed.some(q => bx < q[0] + q[2] + 3 && q[0] < bx + bw + 3 && by < q[1] + q[3] + 2 && q[1] < by + bh + 2)) continue;
+      const ex = Math.min(Math.max(ax, bx), bx + bw), ey = Math.min(Math.max(ay, by), by + bh), line = [ax, ay, ex, ey];
+      const score = share(bx, by, bw, bh) * 260 + r + 200 * placed.filter(q => hits(line, q)).length + 200 * lines.filter(l => hits(l, [bx, by, bw, bh])).length + 60 * lines.filter(l => cross(l, line)).length;
+      if (!best || score < best.score) best = { score, bx, by, line };
+    }
+    if (!best || best.score > 330) continue;                 // no readable spot
+    const { bx, by, line } = best, tx = bx + bw / 2; placed.push([bx, by, bw, bh]);
+    if (Math.hypot(line[2] - line[0], line[3] - line[1]) > 8) { lines.push(line);
+      out += `<line x1="${line[0].toFixed(1)}" y1="${line[1].toFixed(1)}" x2="${line[2].toFixed(1)}" y2="${line[3].toFixed(1)}" stroke="#0f2a3d" stroke-width="1.2"/><circle cx="${line[0].toFixed(1)}" cy="${line[1].toFixed(1)}" r="2.8" fill="#0f2a3d" stroke="#fff" stroke-width="1"/>`; }
+    out += `<g font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke" font-size="12.5"><text x="${tx.toFixed(1)}" y="${(by + 13).toFixed(1)}" fill="#0f2a3d">${esc(it.name)}</text><text x="${tx.toFixed(1)}" y="${(by + 28).toFixed(1)}" fill="${it.ink || "#0f2a3d"}">${esc(it.md)}</text></g>`;
+  }
+  return out;
+}
+
 // ---------- text + output
 export const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 export function wrap(text, max) {

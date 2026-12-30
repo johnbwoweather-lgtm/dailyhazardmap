@@ -6,7 +6,7 @@
 import { geoArea } from "d3-geo";
 import fs from "fs";
 import path from "path";
-import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels } from "./lib.mjs";
 
 // (unused now that each hazard has its own map)
 const biggestPart = (feats, gp) => { let best = null, ba = 0;
@@ -212,23 +212,13 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
           const ar = gp.area(part); if (ar < 120) continue; const [cx, cy] = gp.centroid(part); if (!isFinite(cx)) continue;
           cands.push({ e, ar, cx, cy }); } }
       cands.sort((a, b) => b.e.level - a.e.level || b.ar - a.ar);
-      const placed = [], seenLbl = new Set(); let labels = "";
-      const L0 = y + HEAD + 4, L1 = y + PH - 40;
+      const seenLbl = new Set(), items = [];
       for (const k of cands) {
         const name = titleCase(k.e.long), md = dayInfo(k.e.start).md + (k.e.end && k.e.end !== k.e.start ? `–${dayInfo(k.e.end).md}` : "");
         const key2 = `${name}|${md}|${Math.round(k.cx / 40)}|${Math.round(k.cy / 40)}`; if (seenLbl.has(key2)) continue;
-        const bw = Math.max(name.length * 7.4, md.length * 7.4) + 8, bh = 32;
-        let spot = null;
-        for (const [dx, dy] of [[0, 0], [0, -34], [0, 34], [bw * 0.6, 0], [-bw * 0.6, 0], [0, -68], [0, 68]]) {
-          let bx = Math.min(Math.max(k.cx + dx - bw / 2, x + 4), x + pw - bw - 4), by = Math.min(Math.max(k.cy + dy - bh / 2, L0), L1 - bh);
-          if (!placed.some(q => bx < q[0] + q[2] && q[0] < bx + bw && by < q[1] + q[3] && q[1] < by + bh)) { spot = [bx, by]; break; }
-        }
-        if (!spot) continue; seenLbl.add(key2); placed.push([spot[0], spot[1], bw, bh]);
-        const tx = spot[0] + bw / 2;
-        labels += `<g font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke">
-          <text x="${tx}" y="${spot[1] + 13}" font-size="12.5" fill="#0f2a3d">${esc(name)}</text>
-          <text x="${tx}" y="${spot[1] + 28}" font-size="12.5" fill="${HZ[r.hz].ink || "#0f2a3d"}">${esc(md)}</text></g>`;
+        seenLbl.add(key2); items.push({ cx: k.cx, cy: k.cy, name, md, ink: HZ[r.hz].ink });
       }
+      const labels = placeLabels(items, [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 40], row.length === 1 ? 14 : 10);
       // Key: the levels on this map, lightest to darkest
       const lv = []; for (const e of evs) if (!lv.some(l => l.long === e.long)) lv.push(e);
       let kx = x + 14, key = "";
