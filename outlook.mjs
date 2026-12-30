@@ -168,7 +168,7 @@ const isMajor = x => ["MDT", "HIGH", "LIKELY", "FLOODING"].includes(x.label);
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const titleCase = t => t.replace(/\b\w+/g, (w, i) => i && /^(of|or|and|to|in|the)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1));
 
-function draw({ title, days, rows, ev, missing, sourceLine, src }) {
+function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
   const W = 1200, MAP_TOP = 96;
   let y = MAP_TOP;
 
@@ -254,7 +254,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
     panels += `<rect x="20" y="${y}" width="${W - 40}" height="470" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`;
     y += 470 + GAP;
   }
-  if (rest.length) { panels += `<text x="30" y="${y + 6}" font-size="15" fill="#5f6b78">Also in this period (not mapped): ${esc(rest.map(r => HZ[r.hz].title).join(" · "))}. Details below.</text>`; y += 22; }
+  if (rest.length) { panels += `<text x="30" y="${y + 6}" font-size="15" fill="#5f6b78">Also in this period (not mapped): ${esc(rest.map(r => HZ[r.hz].title + (mapsOnly ? ` (${r.when})` : "")).join(" · "))}.${mapsOnly ? "" : " Details below."}</text>`; y += 22; }
   const MAP_END = y;
 
   // Day-by-day grid
@@ -291,6 +291,8 @@ function draw({ title, days, rows, ev, missing, sourceLine, src }) {
       ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + off + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
     py[col] += h + 14;
   }
+  // Maps only: leave out the day-by-day grid and the cards
+  if (mapsOnly) { cards = ""; grid = rows.length ? "" : `<text x="30" y="${MAP_END + 14}" font-size="17" fill="#1f2933">No hazards are highlighted for this period.</text>`; py.fill(MAP_END + (rows.length ? 0 : 26)); }
   const footY = Math.max(...py) + 6, H = footY + (missing.length ? 74 : 52);
   const a = dayInfo(days[0]), b = dayInfo(days[days.length - 1]);
   const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
@@ -317,7 +319,7 @@ let failures = 0;
 for (const period of [
   { key: "days3-7", title: "Days 3–7 Hazards Outlook", n: 5, offset: 3, fcs: [[t37, "WPC temperature hazards"], [p37, "WPC precipitation hazards"], [w37, "WPC wildfire/drought"]], probs: null, src: "WPC",
     sourceLine: "Source: NOAA Weather Prediction Center Days 3–7 U.S. Hazards Outlook." },
-  { key: "days8-14", title: "Days 8–14 Hazards Outlook", n: 7, offset: 8, fcs: [[t814, "CPC temperature hazards"], [p814, "CPC precipitation hazards"], [w814, "CPC wildfire/drought"]], probs, src: "CPC",
+  { key: "days8-14", title: "Days 8–14 Hazards Outlook", mapsOnly: true, n: 7, offset: 8, fcs: [[t814, "CPC temperature hazards"], [p814, "CPC precipitation hazards"], [w814, "CPC wildfire/drought"]], probs, src: "CPC",
     sourceLine: "Source: NOAA Climate Prediction Center Week-2 U.S. Hazards Outlook (composite and probabilistic)." },
 ]) {
   const missing = [];
@@ -330,7 +332,7 @@ for (const period of [
   if (Math.abs(diff(first, addDays(TODAY, period.offset))) > 2) first = addDays(TODAY, period.offset);
   const days = [...Array(period.n)].map((_, i) => addDays(first, i));
   const rows = summarize(ev, days);
-  const svg = draw({ title: period.title, days, rows, ev, missing, sourceLine: period.sourceLine, src: period.src });
+  const svg = draw({ title: period.title, days, rows, ev, missing, sourceLine: period.sourceLine, src: period.src, mapsOnly: period.mapsOnly });
   writeOutputs("docs", period.key, svg, { generated: now.toISOString(), days, hazards: rows.map(r => ({ hazard: r.hz, when: r.when, peak: r.peak.long, states: r.states, cells: r.cells.map(c => c && c.label) })), missing });
   console.log(`Wrote docs/${period.key}.png  (${rows.map(r => `${HZ[r.hz].title}: ${r.when}`).join("; ") || "no hazards"})`);
   if (missing.length) console.log(`  missing: ${missing.join(", ")}`);
