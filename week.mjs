@@ -82,7 +82,7 @@ const WPC_T = {
 const WPC_W = { "Critical Wildfire Risk": ["fire", 2, "FIRE", "Critical wildfire risk"] }; // drought is left off, as on the Days 3-7 map
 
 function events(data) {
-  const ev = [], missing = [], low = new Set(); // low = hazards with only a Marginal risk: not shown, but not called "not expected" either
+  const ev = [], missing = [];
   const push = (hz, idx, level, label, long, f) => { if (idx >= 0 && idx <= 6) ev.push({ hz, idx, level, label, long, f }); };
   const fromYMD = s => s && s.length >= 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : null;
 
@@ -97,7 +97,7 @@ function events(data) {
       const p = f.properties;
       if (i < 3) {
         const c = SPC_CAT[(p.label || "").toUpperCase()]; if (!c) continue;
-        if (c[0] < 2) { low.add("severe"); continue; } // Slight risk or higher only
+        if (c[0] < 2) continue; // Slight risk or higher only
         const d = utcDay(p.valid); push("severe", d ? dayIdx(d) : i, c[0], p.label.toUpperCase(), c[1], f);
       } else {
         const pct = +p.dn; if (pct < 15) continue;
@@ -111,7 +111,7 @@ function events(data) {
     if (!fc) { missing.push(`WPC rainfall Day ${i + 1}`); return; }
     for (const f of clean(fc)) {
       const p = f.properties; const c = ERO_CAT.find(([re]) => re.test(p.outlook || "")); if (!c) continue;
-      if (c[1] < 2) { low.add("flood"); continue; } // Slight risk or higher only
+      if (c[1] < 2) continue; // Slight risk or higher only
       const d = eroDay(p.valid_time);
       push("flood", d ? dayIdx(d) : i, c[1], c[2], `${c[3]} of flash flooding`, f);
     }
@@ -145,7 +145,7 @@ function events(data) {
     const endRaw = f.properties.ends || f.properties.expiration; const end = endRaw ? ymd(new Date(endRaw)) : on;
     for (let i = Math.max(0, dayIdx(on)); i <= Math.min(6, dayIdx(end)); i++) push(hz, i, lv, lab, t, f);
   }
-  return { ev, missing, low };
+  return { ev, missing };
 }
 
 // ---------------------------------------------------------------- summarize per hazard
@@ -190,7 +190,7 @@ const shortName = t => titleCase(t.replace(/^(.*) risk of flash flooding$/i, "$1
 const mdRanges = ix => { const out = []; for (const i of [...ix].sort((a, b) => a - b)) { const l = out[out.length - 1]; if (l && i === l[1] + 1) l[1] = i; else out.push([i, i]); }
   return out.map(([a, b]) => a === b ? DAYS[a].md : `${DAYS[a].md}–${DAYS[b].md}`).join(", "); };
 
-function draw(rows, ev, missing, low) {
+function draw(rows, ev, missing) {
   const W = 1200, MAP_TOP = 96;
   let top = MAP_TOP;
   const major = r => r.peak.level >= 3;
@@ -255,60 +255,11 @@ function draw(rows, ev, missing, low) {
   }
   if (!shown.length) { const gp = makeProjection(W, top, 470);
     panels += `<rect x="20" y="${top}" width="${W - 40}" height="470" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`; top += 470 + GAP; }
-  if (rest.length) { panels += `<text x="30" y="${top + 6}" font-size="15" fill="#5f6b78">Also this week (not mapped): ${esc(rest.map(r => HZ[r.hz].title).join(" · "))}. Details below.</text>`; top += 22; }
+  if (rest.length) { panels += `<text x="30" y="${top + 6}" font-size="15" fill="#5f6b78">Also this week (not mapped): ${esc(rest.map(r => `${HZ[r.hz].title} (${r.days})`).join(" · "))}.</text>`; top += 22; }
 
-  // Timeline grid
-  const GT = top + 8, LBL = 250, colW = (W - 60 - LBL) / 7, RH = 44;
-  let grid = `<text x="30" y="${GT + 22}" font-size="18" font-weight="700" fill="#0f2a3d">Day by day</text>`;
-  DAYS.forEach((d, i) => {
-    const x = 30 + LBL + i * colW + colW / 2;
-    grid += `<text x="${x}" y="${GT + 16}" text-anchor="middle" font-size="15" font-weight="700" fill="#0f2a3d">${i === 0 ? "TODAY" : d.short.toUpperCase()}</text><text x="${x}" y="${GT + 34}" text-anchor="middle" font-size="13" fill="#5f6b78">${d.md}</text>`;
-  });
-  const listRows = rows.length ? rows : [];
-  listRows.forEach((r, k) => {
-    const y = GT + 46 + k * RH; const c = HZ[r.hz].color;
-    grid += `<rect x="30" y="${y}" width="${W - 60}" height="${RH - 6}" rx="6" fill="#fff" stroke="#e2e5e9"/>
-      <rect x="30" y="${y}" width="7" height="${RH - 6}" rx="3" fill="${c}"/>
-      <text x="48" y="${y + 25}" font-size="16" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>`;
-    r.cells.forEach((cell, i) => {
-      const x = 30 + LBL + i * colW + 4;
-      if (!cell) { grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="#f1f3f5"/>`; return; }
-      const o = Math.min(1, 0.35 + 0.17 * cell.level);
-      grid += `<rect x="${x}" y="${y + 5}" width="${colW - 8}" height="${RH - 16}" rx="5" fill="${c}" fill-opacity="${o}"/>
-        <text x="${x + (colW - 8) / 2}" y="${y + 24}" text-anchor="middle" font-size="13" font-weight="700" fill="${o > 0.6 ? "#fff" : "#0f2a3d"}">${esc(cell.label)}</text>`;
-    });
-  });
-  if (!listRows.length) grid += `<text x="30" y="${GT + 72}" font-size="17" fill="#1f2933">No significant hazards are highlighted in NOAA outlooks for the next seven days.</text>`;
-  let y = GT + 46 + Math.max(1, listRows.length) * RH + 12;
-
-  // Cards
-  const cW = (W - 60 - 24) / 2; const py = [y, y]; let cards = "";
-  for (const r of rows) {
-    const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (cW + 24), cy = py[col], c = HZ[r.hz].color;
-    const peakDay = r.peak.idx === 0 ? "today" : `${DAYS[r.peak.idx].short} ${DAYS[r.peak.idx].md}`;
-    const peakLine = `Peak ${peakDay}: ${r.peak.long}${r.peakStates.length ? ` (${listStates(r.peakStates, 6)})` : ""}.`;
-    const body = wrap(`${peakLine} ${r.text}`, 56);
-    const where = r.states.length ? wrap(listStates(r.states, 14), 60) : [];
-    const h = 60 + where.length * 20 + 10 + body.length * 22 + 6;
-    cards += `<g><rect x="${x}" y="${cy}" width="${cW}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/><rect x="${x}" y="${cy}" width="7" height="${h}" rx="3" fill="${c}"/>
-      <text x="${x + 24}" y="${cy + 31}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
-      <text x="${x + cW - 16}" y="${cy + 30}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${esc(r.days.toUpperCase())}</text>
-      ${where.map((l, k) => `<text x="${x + 24}" y="${cy + 55 + k * 20}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
-      ${body.map((l, k) => `<text x="${x + 24}" y="${cy + 60 + where.length * 20 + 20 + k * 22}" font-size="16.5" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
-    py[col] += h + 14;
-  }
-  const quiet = ["severe", "flood", "fire"].filter(h => !low.has(h) && !rows.some(r => r.hz === h)).map(h => HZ[h].title.toLowerCase());
-  const m = now.getUTCMonth() + 1;
-  if ((m >= 10 || m <= 4) && !rows.some(r => r.hz === "winter")) quiet.push("winter weather");
-  if (m >= 5 && m <= 9 && !rows.some(r => r.hz === "heat")) quiet.push("hazardous heat");
-  if (quiet.length) {
-    const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (cW + 24), cy = py[col];
-    const ql = wrap(quiet.map((s, i) => i ? s : s[0].toUpperCase() + s.slice(1)).join(" · "), 58), h = 44 + ql.length * 22;
-    cards += `<g><rect x="${x}" y="${cy}" width="${cW}" height="${h}" rx="8" fill="#f7f8fa" stroke="#e2e5e9"/><text x="${x + 24}" y="${cy + 30}" font-size="18" font-weight="700" fill="#0f2a3d">Not expected this week</text>
-      ${ql.map((l, k) => `<text x="${x + 24}" y="${cy + 56 + k * 22}" font-size="16" fill="#1f2933">${esc(l)}</text>`).join("")}</g>`;
-    py[col] += h + 14;
-  }
-  const footY = Math.max(...py) + 6;
+  // Maps only: no day-by-day grid or cards below them
+  if (!rows.length) { panels += `<text x="30" y="${top + 14}" font-size="17" fill="#1f2933">No significant hazards are highlighted in NOAA outlooks for the next seven days.</text>`; top += 26; }
+  const footY = top + 6;
   const H = footY + (missing.length ? 74 : 52);
   const range = `${DAYS[0].short} ${DAYS[0].md} – ${DAYS[6].short} ${DAYS[6].md}`;
   const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
@@ -321,8 +272,6 @@ function draw(rows, ev, missing, low) {
 <text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">NOAA outlooks &amp; NWS alerts as of ${esc(time)} CT</text>
 ${alertSvg}
 ${panels}
-${grid}
-${cards}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Days 4–7 have lower confidence and may change. Sources: NOAA Storm Prediction Center, Weather Prediction Center, National Weather Service.</text>
 <text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Generated automatically from official outlooks; see NWS products for detail.</text>
 ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
@@ -333,9 +282,9 @@ ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="7
 const data = await load();
 const allNull = [...data.spc, ...data.ero, ...data.fire, data.wpcp, data.wpct, data.wpcw, data.wwa].every(x => !x);
 if (allNull) { console.error("All NOAA sources failed - keeping the previous image."); process.exit(1); }
-const { ev, missing, low } = events(data);
+const { ev, missing } = events(data);
 const rows = summarize(ev);
-const svg = draw(rows, ev, missing, low);
+const svg = draw(rows, ev, missing);
 writeOutputs("docs", "week", svg, { generated: now.toISOString(), days: DAYS, hazards: rows.map(r => ({ hazard: r.hz, days: r.days, peak: { day: r.peak.idx, label: r.peak.long }, states: r.states, cells: r.cells.map(c => c && c.label) })), missing });
 console.log(`Wrote docs/week.png  (${rows.map(r => `${HZ[r.hz].title}: ${r.days}`).join("; ") || "no hazards"})`);
 if (missing.length) console.log(`Missing: ${missing.join(", ")}`);
