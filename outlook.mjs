@@ -191,12 +191,14 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
   const shown = rows.slice().sort((a, b) => rank(b) - rank(a)).slice(0, 4);
   const rest = rows.filter(r => !shown.includes(r));
   const prow = boxRows(shown, r => r.hz);
-  const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
+  const GAP = 12, PH0 = shown.length <= 2 ? 470 : 400;
   const op = lv => [0, 0.35, 0.55, 0.8][Math.min(3, lv)];
   let panels = "";
   for (const row of prow) {
     if (!row.length) continue;
     const pw = (W - 40 - GAP * (row.length - 1)) / row.length;
+    // the box title grows so that every state fits
+    const stateLines = r => wrap(r.states.join(", "), row.length === 1 ? 130 : 62), extra = 18 * (Math.max(1, ...row.map(r => stateLines(r).length)) - 1), HEAD = 58 + extra, PH = PH0 + extra;
     row.forEach((r, k) => {
       const x = 20 + k * (pw + GAP), c = HZ[r.hz].color;
       const evs = ev.filter(e => e.hz === r.hz).sort((a, b) => a.level - b.level);
@@ -228,14 +230,13 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
         key += `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="1.5"/><text x="${kx + 19}" y="${y + PH - 19}" font-size="${fs.toFixed(1)}" fill="#1f2933">${esc(t)}</text>`;
         kx += 30 + t.length * 7.2 * fs / 12; }
       if (key) key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
-      const where = r.states.length ? listStates(r.states, row.length === 1 ? 16 : 9) : "";
       panels += `<g>
         <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
         <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
         <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
         <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
         <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${HZ[r.hz].ink || c}">${esc(r.when.toUpperCase())}</text>
-        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(where)}</text>
+        ${stateLines(r).map((l, i) => `<text x="${x + 20}" y="${y + 47 + i * 18}" font-size="14" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
         <clipPath id="clip-${r.hz}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
         <g clip-path="url(#clip-${r.hz})">
         <path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>

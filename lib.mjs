@@ -151,11 +151,24 @@ function featureWeights(f) {
   weightCache.set(f, out);
   return out;
 }
-// States holding at least `minShare` of the polygons' area
+// Even spots across every state (about 60 each), used to find states that an area covers
+const stateSpots = states.map(s => {
+  const mine = statePolys.filter(p => p.id === s.id), x0 = Math.min(...mine.map(p => p.b[0])), y0 = Math.min(...mine.map(p => p.b[1])), x1 = Math.max(...mine.map(p => p.b[2])), y1 = Math.max(...mine.map(p => p.b[3]));
+  const step = Math.sqrt((x1 - x0) * (y1 - y0) / 100), pts = [];
+  for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) if (mine.some(p => pip(p.rings, x, y))) pts.push([x, y]);
+  return { id: s.id, pts };
+});
+// States with at least a tenth of their land inside the polygons
+function statesCovered(feats) {
+  const polys = [...new Set(feats)].flatMap(f => polysOf(f.geometry)).map(p => ({ p, b: bboxOf(p) }));
+  return stateSpots.filter(({ pts }) => pts.length && pts.filter(([x, y]) => polys.some(({ p, b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && pip(p, x, y))).length >= pts.length * 0.1).map(s => s.id);
+}
+// States holding at least `minShare` of the polygons' area, plus every state that is at least a tenth covered
 export function statesOf(feats, minShare = 0.04) {
   const count = new Map(); let total = 0;
   for (const f of new Set(feats)) for (const [id, w] of featureWeights(f)) { count.set(id, (count.get(id) || 0) + w); total += w; }
-  return [...count].filter(([, c]) => c / total >= minShare).map(([id]) => ABBR[id]).filter(Boolean).sort();
+  const ids = new Set([...[...count].filter(([, c]) => c / total >= minShare).map(([id]) => id), ...statesCovered(feats)]);
+  return [...ids].map(id => ABBR[id]).filter(Boolean).sort();
 }
 export const listStates = (arr, max = 12) => arr.length <= max ? arr.join(", ") : `${arr.slice(0, max).join(", ")} +${arr.length - max} more`;
 

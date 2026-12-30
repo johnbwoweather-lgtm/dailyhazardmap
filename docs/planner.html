@@ -45,14 +45,15 @@ th{font-size:14px;font-weight:bold;text-align:center;padding:4px 2px}th:first-ch
 .foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule);margin-top:24px;padding-top:10px}.foot:empty{display:none}.warn{color:#a01212;font-weight:bold}
 svg text{font-family:Inter,Arial,sans-serif}
 .charts{margin-top:20px}.charts section{margin-top:14px}.charts h3{font-size:16px;color:#00659b}.charts svg{display:block;width:100%;height:auto}.charts p{font-size:14px;color:var(--muted);margin:6px 0 0}
-[role=tablist]{display:flex;gap:4px;border-bottom:3px solid var(--navy);margin-bottom:18px}
-[role=tab]{height:auto;min-height:48px;padding:8px 22px;font-size:17px;line-height:1.2;background:#eef2f6;color:var(--navy);border:0;border-radius:8px 8px 0 0}
+[role=tablist]{display:flex;gap:4px;border-bottom:3px solid var(--navy);margin-bottom:16px}
+[role=tab]{height:auto;min-height:48px;padding:14px;font-size:15px;line-height:1.2;background:#eef2f6;color:var(--navy);border:0;border-radius:6px 6px 0 0}
 [role=tab][aria-selected=true]{background:var(--navy);color:#fff}
-@media(max-width:600px){[role=tab]{flex:1 1 0;padding:8px 6px;font-size:16px}}
-#national h1{margin:0 0 4px}.sub{color:var(--muted);font-size:15px}
-.sec{max-width:860px;margin:22px auto 0;border:1px solid #e2e5e9;padding:14px 16px 4px}.sec h2{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #e2e5e9}
-.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;align-items:start}.mc{border:1px solid #e2e5e9;border-left:4px solid var(--c)}.mc.wide{grid-column:1/-1}.mc{scroll-margin-top:12px}.mc h3{margin:0;padding:8px 10px;background:#f7f8fa;border-bottom:1px solid #e2e5e9;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:#1f2933}.mc .pic{border:0;border-radius:0;padding:0;margin:0;width:100%}
-@media(max-width:560px){.cards{grid-template-columns:minmax(0,1fr)}.sec{padding:12px 10px 2px}}
+/* National Briefing: same look as the daily email (one 640px column, Arial) */
+.wrap:has(#national:not([hidden])){max-width:640px}
+#national{font-family:Arial,Helvetica,sans-serif}#national .brand{letter-spacing:1px}
+#national h1{margin:8px 0 0;font-size:22px;line-height:1.25}
+.sec{margin:22px 0 0}.sec h2{margin:0 0 12px;padding-top:18px;border-top:1px solid var(--rule);font-size:18px}
+.mc{margin-bottom:18px;scroll-margin-top:12px}.mc h3{margin:0 0 6px;font-size:16px;line-height:1.5;color:var(--ink)}
 button.pic{display:block;width:100%;height:auto;padding:0;border:1px solid var(--rule);border-radius:6px;background:#fff;overflow:hidden;cursor:zoom-in;color:var(--ink);font:14px/1.35 Arial,sans-serif;text-align:left}
 .pic img{display:block;width:100%;height:auto}
 dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding:0;border:0;border-radius:8px;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0b1b2ecc}
@@ -68,10 +69,10 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
     <button type="button" role="tab" id="tab-national" aria-controls="national" aria-selected="false" tabindex="-1">National Briefing</button>
   </div>
   <div id="national" role="tabpanel" aria-labelledby="tab-national" hidden>
-    <h1>BWO Daily Weather Briefing</h1>
-    <div class="sub" id="nsub"></div>
+    <div class="brand">BLUE WATER <b>OUTLOOK</b></div>
+    <h1 id="nsub"></h1>
     <div id="nmaps"></div>
-    <div class="foot">Sources: NOAA Storm Prediction Center, Weather Prediction Center, Climate Prediction Center, National Water Center and National Weather Service. Select any map to enlarge it. Follow official NWS warnings for safety decisions.</div>
+    <div class="foot">Select any map to enlarge it.</div>
   </div>
   <div id="local" role="tabpanel" aria-labelledby="tab-local">
   <form id="f">
@@ -333,21 +334,21 @@ $("pdf").addEventListener("click", () => { const t = document.title; document.ti
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
 const BWO = [["hazards", "Today's hazards", "impacts.png", "Today's weather hazards: active NWS watches, warnings and advisories, with impacts"], ["week", "Week ahead", "week.png", "Week ahead weather hazards"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 hazards outlook"]];
 // Same order as the daily email: sections of NOAA maps, with Days 8–14 at the end of Long Range (Days 3–7 is part of Week ahead).
-// Each section: title, accent color, maps [file, title, 1 = half width]
+// Each section: title, maps [file, title], BWO maps at the end
 const NOAA = [
-  ["Forecast Maps & Precipitation", "#c2410c", [["noaad2.png", "Tomorrow's weather", 1], ["noaad3.png", "Day 3 weather", 1], ["p168i.gif", "Next 7 day precipitation"]]],
-  ["Winter Weather", "#4f6db8", [["CONUS_Snow.png", "Snowfall forecast", 1], ["CONUS_Ice.png", "Ice accumulation forecast", 1]]],
-  ["Long Range Outlook and Hazards", "#0f766e", [["610temp.new.gif", "6–10 day temperature", 1], ["610prcp.new.gif", "6–10 day precipitation", 1], ["814temp.new.gif", "8–14 day temperature", 1], ["814prcp.new.gif", "8–14 day precipitation", 1]], ["d814"]],
-  ["Severe Storm Outlooks", "#0b5275", [["swody1.png", "Day 1 · Today", 1], ["swody2.png", "Day 2 · Tomorrow", 1], ["swody3.png", "Day 3", 1], ["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8", 1]]],
-  ["Excessive Rainfall & Flooding", "#1d72b8", [["94ewbg.gif", "Excessive rain · Day 1", 1], ["98ewbg.gif", "Excessive rain · Day 2", 1], ["99ewbg.gif", "Excessive rain · Day 3", 1], ["National_FHO.png", "Significant river flood outlook", 1]]],
-  ["Wildfire Risk", "#d97706", [["day1otlk_fire.gif", "Day 1", 1], ["day2otlk_fire.gif", "Day 2", 1]]]];
+  ["Forecast Maps & Precipitation", [["noaad2.png", "Tomorrow's weather"], ["noaad3.png", "Day 3 weather"], ["p168i.gif", "Next 7 day precipitation"]]],
+  ["Winter Weather", [["CONUS_Snow.png", "Snowfall forecast"], ["CONUS_Ice.png", "Ice accumulation forecast"]]],
+  ["Long Range Outlook and Hazards", [["610temp.new.gif", "6–10 day temperature"], ["610prcp.new.gif", "6–10 day precipitation"], ["814temp.new.gif", "8–14 day temperature"], ["814prcp.new.gif", "8–14 day precipitation"]], ["d814"]],
+  ["Severe Storm Outlooks", [["swody1.png", "Day 1 · Today"], ["swody2.png", "Day 2 · Tomorrow"], ["swody3.png", "Day 3"], ["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8"]]],
+  ["Excessive Rainfall & Flooding", [["94ewbg.gif", "Excessive rain · Day 1"], ["98ewbg.gif", "Excessive rain · Day 2"], ["99ewbg.gif", "Excessive rain · Day 3"], ["National_FHO.png", "Significant river flood outlook"]]],
+  ["Wildfire Risk", [["day1otlk_fire.gif", "Day 1"], ["day2otlk_fire.gif", "Day 2"]]]];
 const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // where the daily maps are published
 const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg") : SITE + (mirror ? "mirror/" : "") + f + "?h=" + Math.floor(Date.now() / 3e5);
 const picture = (f, t, mirror) => `<button type="button" class="pic" data-t="${esc(t)}" data-s="${esc(src(f, mirror))}"><img src="${esc(src(f, mirror))}" alt="${esc(t)}"${mirror ? ' loading="lazy"' : ""}></button>`;
 $("nsub").textContent = SNAP ? "Review copy: maps saved Wednesday, December 23, 2026, 7:54 PM CT" : new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-const bwo = (id, col) => { const [, , f, t] = BWO.find(x => x[0] === id); return `<div class="mc wide" id="n-${id}" style="--c:${col}">${picture(f, t)}</div>`; };
-const noaa = ([h, col, m, own = []]) => `<section class="sec" style="--c:${col}"><h2>${esc(h)}</h2><div class="cards">${m.map(([f, t, half]) => `<div class="mc${half ? "" : " wide"}"><h3>${esc(t)}</h3>${picture(f, `${h} · ${t}`, true)}</div>`).join("")}${own.map(id => bwo(id, col)).join("")}</div></section>`;
-$("nmaps").innerHTML = ["hazards", "week"].map(id => `<section class="sec"><div class="cards">${bwo(id, "#0277bd")}</div></section>`).join("") + NOAA.map(noaa).join("");
+const bwo = id => { const [, , f, t] = BWO.find(x => x[0] === id); return `<div class="mc" id="n-${id}">${picture(f, t)}</div>`; };
+const noaa = ([h, m, own = []]) => `<section class="sec"><h2>${esc(h)}</h2>${m.map(([f, t]) => `<div class="mc"><h3>${esc(t)}</h3>${picture(f, `${h} · ${t}`, true)}</div>`).join("")}${own.map(bwo).join("")}</section>`;
+$("nmaps").innerHTML = ["hazards", "week"].map(id => `<section class="sec">${bwo(id)}</section>`).join("") + NOAA.map(noaa).join("");
 const zoom = on => { $("db").classList.toggle("full", on); $("dz").textContent = on ? "Fit to screen" : "Zoom in"; };
 $("nmaps").addEventListener("click", e => { const b = e.target.closest(".pic"); if (!b) return; $("dt").textContent = b.dataset.t; $("db").innerHTML = `<img src="${esc(b.dataset.s)}" alt="${esc(b.dataset.t)}">`; zoom(false); $("dlg").showModal(); });
 $("dz").addEventListener("click", () => zoom(!$("db").classList.contains("full")));

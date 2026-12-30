@@ -210,11 +210,13 @@ function draw(rows, ev, missing) {
   // Boxes: one zoomed map per hazard, most significant first (up to 6), same look as the extended outlooks
   const rank = r => (major(r) ? 1000 : 0) + r.peak.level * 100 + (ORDER.length - ORDER.indexOf(r.hz));
   const shown = rows.slice().sort((a, b) => rank(b) - rank(a)).slice(0, 6), rest = rows.filter(r => !shown.includes(r));
-  const GAP = 12, PH = shown.length <= 2 ? 470 : 400, HEAD = 58;
+  const GAP = 12, PH0 = shown.length <= 2 ? 470 : 400;
   const op = lv => Math.min(0.85, 0.2 + 0.15 * lv);
   let panels = "";
   for (const row of boxRows(shown, r => r.hz)) {
     const pw = (W - 40 - GAP * (row.length - 1)) / row.length, y = top;
+    // the box title grows so that every state fits
+    const stateLines = r => wrap(r.states.join(", "), row.length === 1 ? 130 : 62), extra = 18 * (Math.max(1, ...row.map(r => stateLines(r).length)) - 1), HEAD = 58 + extra, PH = PH0 + extra;
     row.forEach((r, k) => {
       const x = 20 + k * (pw + GAP), c = HZ[r.hz].color, evs = ev.filter(e => e.hz === r.hz);
       const gp = boxPath([...new Set(evs.map(e => e.f))], x, y + HEAD, pw, PH - HEAD);
@@ -246,7 +248,7 @@ function draw(rows, ev, missing) {
         <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
         <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
         <text x="${x + pw - 14}" y="${y + 26}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${esc(r.days.toUpperCase())}</text>
-        <text x="${x + 20}" y="${y + 47}" font-size="14" font-weight="700" fill="#5f6b78">${esc(listStates(r.states, row.length === 1 ? 16 : 9))}</text>
+        ${stateLines(r).map((l, i) => `<text x="${x + 20}" y="${y + 47 + i * 18}" font-size="14" font-weight="700" fill="#5f6b78">${esc(l)}</text>`).join("")}
         <clipPath id="clip-${r.hz}"><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}"/></clipPath>
         <g clip-path="url(#clip-${r.hz})"><path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>${shapes}
         <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/><path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>${labels}</g>${key}</g>`;
