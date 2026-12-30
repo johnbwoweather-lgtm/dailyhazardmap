@@ -1,14 +1,13 @@
 // BWO Today's Weather Hazards
 // Takes the official NWS watches/warnings/advisories map (forecast.weather.gov/wwamap/png/US.png, mirrored to
-// docs/mirror/all_haz.png) and draws labels on it for each alert area and a key, then three forecast cards below it:
-// severe storms (SPC), heavy rain (WPC), and snow & ice (WPC). Alert areas are found by their official NWS colors in the picture itself, so the labels line
+// docs/mirror/all_haz.png) and draws labels on it for each alert area and a key. Alert areas are found by their official NWS colors in the picture itself, so the labels line
 // up with the map exactly; the NWS alert list says which alert each color is and which states it covers.
 //   node hazards.mjs                          -> live data, writes docs/impacts.png (replaces the old 4-panel map)
 //   node hazards.mjs --fixtures DIR           -> reads DIR/wwa.json and DIR/all_haz.png (for testing)
 import fs from "fs";
 import path from "path";
 import { PNG } from "pngjs";
-import { MS, BBOX, GEO, TZ, getAlertsChecked, getJSON, getPaged, clean, statesOf, listStates, esc, wrap, writeOutputs } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getAlertsChecked, clean, esc, writeOutputs } from "./lib.mjs";
 
 const OUT_DIR = "docs";
 const args = process.argv.slice(2);
@@ -100,7 +99,7 @@ function findAreas(img) {
   return { areas, block, w, h };
 }
 
-// Left off the labels, key and cards on purpose. They stay visible on the NWS map itself.
+// Left off the labels and key on purpose. They stay visible on the NWS map itself.
 //   ocean (marine) alerts; coastal flood and surf alerts; dense and freezing fog; frost and freeze; air quality;
 //   wind advisories and High Wind Watches (High Wind Warnings are kept);
 //   every flood alert except Flash Flood Warnings
@@ -115,101 +114,8 @@ function nameFor(k, active) {
   return active ? null : types[0];
 }
 
-// ---------------------------------------------------------------- forecast cards (SPC and WPC Day 1 forecasts)
-const SVC = `${MS}/vector/rest/services`;
-const src = (svc, layer, fields, where = "1=1") => `${SVC}/${svc}/MapServer/${layer}/query?where=${encodeURIComponent(where)}&outFields=${fields}${BBOX}${GEO}`;
-const SPC = "outlooks/SPC_wx_outlks", WINTER = "precip/wpc_prob_winter_precip";
-const SOURCES = { // name in the "not available" note, address, true = may come in several pages
-  spc_cat: ["SPC outlook", src(SPC, 1, "label,expire")],
-  spc_torn: ["SPC tornado risk", src(SPC, 3, "label,expire")], spc_hail: ["SPC hail risk", src(SPC, 5, "label,expire")], spc_wind: ["SPC wind risk", src(SPC, 7, "label,expire")],
-  ero: ["WPC rainfall risk", src("hazards/wpc_precip_hazards", 0, "outlook,end_time")],
-  qpf: ["WPC rain amounts", src("precip/wpc_qpf", 1, "qpf,end_time", "qpf>=1")],
-  snow4: ["WPC snow chances (4 in.)", src(WINTER, 1, "outlook,end_time")], snow8: ["WPC snow chances (8 in.)", src(WINTER, 2, "outlook,end_time")],
-  snow12: ["WPC snow chances (12 in.)", src(WINTER, 3, "outlook,end_time")], ice: ["WPC ice chances", src(WINTER, 4, "outlook,end_time")],
-  wssi: ["WPC winter storm severity", src("outlooks/wpc_wssi", 1, "impact,end_time", "impact IN ('MODERATE','MAJOR','EXTREME')"), true],
-};
-// The end time comes as "202612311200", "2026-12-31 12:00:00" or "12Z 2026/12/31" (all UTC)
-function endOf(p) {
-  const t = String(p.expire || p.end_time || ""); let m;
-  if ((m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(t)) || (m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(t))) return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
-  if ((m = /^(\d\d)Z (\d{4})\/(\d\d)\/(\d\d)$/.exec(t))) return Date.UTC(+m[2], m[3] - 1, +m[4], +m[1]);
-  return null;
-}
-// Loads every forecast. One that failed to load, or has already run out, is null and is named in `missing`.
-async function loadForecasts(now) {
-  const names = Object.keys(SOURCES), out = {}, missing = [];
-  const got = await Promise.all(names.map(n => SOURCES[n][2] ? getPaged(n, SOURCES[n][1], FIXTURES) : getJSON(n, SOURCES[n][1], FIXTURES)));
-  names.forEach((n, i) => {
-    const raw = got[i] && got[i].features, ends = (raw || []).map(f => endOf(f.properties || {})).filter(Boolean);
-    if (!raw || (ends.length && Math.max(...ends) <= now)) { out[n] = null; missing.push(SOURCES[n][0]); return; }
-    out[n] = { end: ends.length ? Math.max(...ends) : null, feats: clean(got[i]) };
-  });
-  return { out, missing };
-}
-
-const SPC_RISK = { MRGL: [1, "Marginal", "Isolated severe storms are possible."], SLGT: [2, "Slight", "Scattered severe storms are possible."], ENH: [3, "Enhanced", "Numerous severe storms are possible, and some could be intense."],
-  MDT: [4, "Moderate", "Widespread severe storms are likely, and some could be intense."], HIGH: [5, "High", "A major outbreak of severe storms is expected."] };
-const RAIN_RISK = { Marginal: [1, "Isolated flash floods are possible."], Slight: [2, "Scattered flash floods are possible."], Moderate: [3, "Numerous flash floods are likely."], High: [4, "Widespread, dangerous flash flooding is expected."] };
-const SNOW_IMPACT = [["EXTREME", "Substantial disruptions in the hardest-hit spots. Travel could be impossible, with long closures."], ["MAJOR", "Considerable disruptions in the hardest-hit spots. Driving could be dangerous or impossible."], ["MODERATE", "Disruptions to daily life in the hardest-hit spots. Expect hazardous driving."]];
-const CHANCE = [["High", "70%+ chance"], ["Moderate", "40\u201369% chance"], ["Slight", "10\u201339% chance"]];
-
-// Each card: { key, title, level, color, states, text, rows: [[what, details]], end }, or null when that hazard is not expected
-function cardsFrom(d) {
-  const p = f => f.properties, st = (feats, n = 10) => listStates(statesOf(feats, 0.01), n), cards = [], quiet = [];
-  // severe storms (SPC)
-  if (d.spc_cat) {
-    const risk = d.spc_cat.feats.filter(f => SPC_RISK[p(f).label]).sort((a, b) => SPC_RISK[p(b).label][0] - SPC_RISK[p(a).label][0]);
-    if (!risk.length) quiet.push("Severe storms"); else {
-      const top = p(risk[0]).label, [n, name, text] = SPC_RISK[top], rows = [];
-      for (const [k, what] of [["spc_torn", "Tornadoes"], ["spc_wind", "Damaging winds (58+ mph)"], ["spc_hail", "Large hail (1+ in.)"]]) {
-        if (!d[k]) continue;
-        const fs = d[k].feats.filter(f => +p(f).label > 0), max = Math.max(0, ...fs.map(f => +p(f).label));
-        rows.push([what, max ? `Up to a ${Math.round(max * 100)}% chance within 25 miles of any point: ${st(fs.filter(f => +p(f).label === max))}` : "Not a main threat"]);
-      }
-      const lower = ["MDT", "ENH", "SLGT", "MRGL"].filter(l => SPC_RISK[l][0] < n).map(l => [l, risk.filter(f => p(f).label === l)]).filter(([, fs]) => fs.length);
-      if (lower.length) rows.push(["Lower risk areas", lower.map(([l, fs]) => `${SPC_RISK[l][1]}: ${st(fs)}`).join("; ")]);
-      cards.push({ key: "severe", title: "Severe storms", level: `SPC ${name} risk (level ${n} of 5)`, color: "#e8a800", states: statesOf(risk.filter(f => p(f).label === top), 0.01), text, rows, end: d.spc_cat.end });
-    }
-  }
-  // heavy rain (WPC): risk of flash flooding rain, and how much is forecast
-  if (d.ero) {
-    const nameOf = f => String(p(f).outlook || "").split(" ")[0], risk = d.ero.feats.filter(f => RAIN_RISK[nameOf(f)]).sort((a, b) => RAIN_RISK[nameOf(b)][0] - RAIN_RISK[nameOf(a)][0]);
-    if (!risk.length) quiet.push("Heavy rain"); else {
-      const top = nameOf(risk[0]), [n, text] = RAIN_RISK[top], rows = [];
-      if (d.qpf && d.qpf.feats.length) {
-        const max = Math.max(...d.qpf.feats.map(f => +p(f).qpf)), steps = [max, ...[6, 4, 2, 1].filter(v => v < max)];
-        const seen = new Set();
-        const parts = steps.map(v => { const list = statesOf(d.qpf.feats.filter(f => +p(f).qpf >= v), 0.01).filter(x => !seen.has(x)); list.forEach(x => seen.add(x)); return [v, list]; }).filter(([, l]) => l.length).slice(0, 4);
-        parts.forEach(([v, l], i) => rows.push([i ? `${v}+ in. in spots` : `Heaviest: ${v}+ in.`, listStates(l, 14)]));
-      }
-      const lower = ["Moderate", "Slight", "Marginal"].filter(l => RAIN_RISK[l][0] < n).map(l => [l, risk.filter(f => nameOf(f) === l)]).filter(([, fs]) => fs.length);
-      if (lower.length) rows.push(["Lower risk areas", lower.map(([l, fs]) => `${l}: ${st(fs, 8)}`).join("; ")]);
-      cards.push({ key: "rain", title: "Heavy rain", level: `WPC ${top} risk of excessive rain (level ${n} of 4)`, color: "#146c2e", states: statesOf(risk.filter(f => nameOf(f) === top), 0.01), text, rows, end: d.ero.end, note: rows.length && d.qpf ? "Amounts include melted snow in the mountains." : "" });
-    }
-  }
-  // snow and ice (WPC): chances of reaching each amount, and the winter storm severity index
-  const snow = [["snow12", "12+ in. of snow"], ["snow8", "8+ in. of snow"], ["snow4", "4+ in. of snow"], ["ice", "1/4+ in. of ice"]].filter(([k]) => d[k]);
-  if (snow.length) {
-    const at = (k, c) => d[k].feats.filter(f => String(p(f).outlook || "").startsWith(c + " ")), rows = [];
-    for (const [k, what] of snow) {
-      const seen = new Set(), parts = [];
-      for (const [c, say] of CHANCE) { const l = statesOf(at(k, c), 0.01).filter(x => !seen.has(x)); l.forEach(x => seen.add(x)); if (l.length) parts.push(`${say}: ${listStates(l, 8)}`); }
-      if (parts.length) rows.push([what, parts.join("; ")]);
-    }
-    const hit = d.wssi && SNOW_IMPACT.map(([i, text]) => [i, text, d.wssi.feats.filter(f => p(f).impact === i)]).find(x => x[2].length);
-    if (!rows.length && !hit) { if (snow.length === 4 && d.wssi) quiet.push("Snow & ice"); } else { // "no risk" only when every part loaded
-      if (d.ice && !rows.some(r => /ice$/.test(r[0]))) rows.push(["1/4+ in. of ice", "Less than a 10% chance"]);
-      const main = snow.map(([k]) => k).find(k => CHANCE.slice(0, 2).some(([c]) => at(k, c).length)) || snow.map(([k]) => k).find(k => at(k, "Slight").length);
-      const best = main && CHANCE.map(([c]) => at(main, c)).find(x => x.length);
-      cards.push({ key: "winter", title: "Snow & ice", level: hit ? `WPC winter storm severity: ${hit[0].toLowerCase()} impacts` : "WPC snow and ice forecast", color: "#5b7fd6",
-        states: statesOf(hit ? hit[2] : best, 0.01), text: hit ? hit[1] : "Slick roads possible. Allow extra travel time.", rows, end: d[snow[0][0]].end });
-    }
-  }
-  return { cards, quiet };
-}
-
 // ---------------------------------------------------------------- draw
-function draw(img, found, fc, now, { cards, quiet }, missing) {
+function draw(img, found, fc, now) {
   const W = 1200, TOP = 96, PAD = 20, IW = W - 2 * PAD, S = IW / img.width, IH = img.height * S;
   const active = fc ? new Set(clean(fc).map(f => f.properties && f.properties.prod_type).filter(Boolean)) : null;
   const { areas, block } = found;
@@ -264,24 +170,8 @@ function draw(img, found, fc, now, { cards, quiet }, missing) {
   }
   const keyEnd = keyTypes.length ? ky + 14 : KY0;
 
-  // Forecast cards, one under another
-  let y = keyEnd + 16, cardSvg = "";
-  const until = t => new Date(t).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric" }).replace(",", "") + " CT";
-  for (const it of cards) {
-    const x = 30, w = W - 60, LX = x + 24, VX = x + 262, where = wrap(listStates(it.states, 20), 100), rows = it.rows.map(([k, v]) => [k, wrap(v, 92)]);
-    const h = 62 + where.length * 20 + 30 + rows.reduce((n, r) => n + r[1].length * 20 + 6, 0) + (it.note ? 22 : 0) + 12; let yy = y + 32;
-    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#fff" stroke="#e2e5e9"/><rect x="${x}" y="${y}" width="8" height="${h}" rx="3" fill="${it.color}"/>
-      <text x="${LX}" y="${yy}" font-size="21" font-weight="700" fill="#0f2a3d">${esc(it.title)}</text>${it.end ? `<text x="${x + w - 18}" y="${yy}" text-anchor="end" font-size="14" fill="#5f6b78">Now through ${esc(until(it.end))}</text>` : ""}`;
-    yy += 23; s += `<rect x="${LX}" y="${yy - 11}" width="12" height="12" rx="2" fill="${it.color}" stroke="#1f2933" stroke-opacity="0.4"/><text x="${LX + 18}" y="${yy}" font-size="14" font-weight="700" fill="#3a4651">${esc(it.level.toUpperCase())}</text>`;
-    for (const l of where) { yy += 20; s += `<text x="${LX}" y="${yy}" font-size="15" font-weight="700" fill="#5f6b78">${esc(l)}</text>`; }
-    yy += 27; s += `<text x="${LX}" y="${yy}" font-size="17" fill="#1f2933">${esc(it.text)}</text>`; yy += 6;
-    for (const [k, v] of rows) { yy += 6; v.forEach((l, i) => { yy += 20; s += `${i ? "" : `<text x="${LX}" y="${yy}" font-size="14.5" font-weight="700" fill="#0f2a3d">${esc(k)}</text>`}<text x="${VX}" y="${yy}" font-size="14.5" fill="#1f2933">${esc(l)}</text>`; }); }
-    if (it.note) { yy += 24; s += `<text x="${LX}" y="${yy}" font-size="13" fill="#5f6b78">${esc(it.note)}</text>`; }
-    cardSvg += `<g>${s}</g>`; y += h + 14;
-  }
-  if (quiet.length) { cardSvg += `<g><rect x="30" y="${y}" width="${W - 60}" height="62" rx="8" fill="#f8fafb" stroke="#e2e5e9"/><text x="54" y="${y + 27}" font-size="17" font-weight="700" fill="#0f2a3d">No significant risk today (SPC and WPC)</text><text x="54" y="${y + 49}" font-size="15" fill="#1f2933">${esc(quiet.join(", "))}</text></g>`; y += 76; }
-  const notes = [...(fc ? [] : ["The NWS alert list was not available at build time, so some map labels may be missing."]), ...(missing.length ? wrap(`Not available at build time: ${missing.join(", ")}`, 120) : [])];
-  const footY = y + 6, H = footY + 58 + notes.length * 20;
+  const note = fc ? "" : "The NWS alert list was not available at build time, so some map labels may be missing.";
+  const H = keyEnd + 18 + (note ? 26 : 0);
   const date = now.toLocaleDateString("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
   const b64 = PNG.sync.write(img).toString("base64");
@@ -295,10 +185,7 @@ function draw(img, found, fc, now, { cards, quiet }, missing) {
 <image x="${PAD}" y="${TOP}" width="${IW}" height="${IH}" preserveAspectRatio="none" xlink:href="data:image/png;base64,${b64}" href="data:image/png;base64,${b64}"/>
 <g transform="translate(${PAD} ${TOP})">${labels}</g>
 ${keySvg}
-${cardSvg}
-<text x="30" y="${footY + 18}" font-size="14" fill="#5f6b78">Map: National Weather Service. Warning = act now; Watch = be ready; Advisory = use caution. Follow official NWS warnings.</text>
-<text x="30" y="${footY + 38}" font-size="14" fill="#5f6b78">Forecast details: NOAA Storm Prediction Center (SPC) and Weather Prediction Center (WPC).</text>
-${notes.map((l, i) => `<text x="30" y="${footY + 60 + i * 20}" font-size="14" font-weight="700" fill="#c2410c">${esc(l)}</text>`).join("")}
+${note ? `<text x="30" y="${keyEnd + 26}" font-size="14" font-weight="700" fill="#c2410c">${esc(note)}</text>` : ""}
 </svg>` };
 }
 
@@ -308,9 +195,8 @@ if (!img) { console.error("The NWS hazards map could not be loaded - keeping the
 let fc = null;
 try { fc = await getAlertsChecked(WWA, NWS.map(([t]) => t), FIXTURES); } catch (e) { console.warn(`NWS alert list: ${e.message}`); }
 const now = FIXTURES && process.env.FAKE_NOW ? new Date(process.env.FAKE_NOW) : new Date();
-const { out: forecasts, missing } = await loadForecasts(+now), info = cardsFrom(forecasts);
-const out = draw(img, findAreas(img), fc, now, info, missing);
+const out = draw(img, findAreas(img), fc, now);
 // Saved as impacts.png: it replaces the old 4-panel "Today's Weather Impacts" map everywhere that map was shown.
 // (impacts.json keeps the "impacts" and "missing" lists the daily QC check reads.)
-writeOutputs(OUT_DIR, "impacts", out.svg, { generated: now.toISOString(), impacts: info.cards, missing: [...(fc ? [] : ["NWS alerts"]), ...missing], types: out.keyTypes });
+writeOutputs(OUT_DIR, "impacts", out.svg, { generated: now.toISOString(), impacts: out.keyTypes.map(t => ({ title: t })), missing: fc ? [] : ["NWS alerts"], types: out.keyTypes });
 console.log(`Wrote ${OUT_DIR}/impacts.png  (${out.labels} labels; ${out.keyTypes.join(", ") || "no alerts"})`);
