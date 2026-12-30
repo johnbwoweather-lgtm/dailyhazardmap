@@ -48,7 +48,7 @@ const KINDS = [
   ["severe", "Severe storms", /Tornado|Severe Thunderstorm|Extreme Wind/, t => /Warning/.test(t) ? "Severe storms happening now. Take shelter if you are in the warned area." : "Conditions favor severe storms. Have a way to get warnings and a place to shelter."],
   ["flood", "Flooding", /^(Flash )?Flood /, t => /Flash Flood Warning/.test(t) ? "Flash flooding is happening or about to. Move to higher ground; never drive into water." : /Warning/.test(t) ? "Flooding is happening or expected. Avoid flooded roads." : /Watch/.test(t) ? "Heavy rain could cause flooding. Be ready to move to higher ground." : "Minor flooding of low spots, streams and roads."],
   ["winter", "Winter weather", /Winter|Blizzard|Ice Storm|Lake Effect|Freezing Fog|Avalanche/, t => /Blizzard|Ice Storm/.test(t) ? "Travel could become very dangerous or impossible. Power outages possible." : /Avalanche/.test(t) ? "Dangerous avalanche conditions in the backcountry." : /Warning/.test(t) ? "Heavy snow or ice will make travel hazardous." : /Watch/.test(t) ? "A significant winter storm is possible. Watch for updates." : "Slick roads possible. Allow extra travel time."],
-  ["cold", "Cold and freeze", /Cold|Wind Chill|Freeze|Frost/, t => /Extreme Cold/.test(t) ? "Dangerously cold wind chills. Frostbite can happen fast; limit time outside." : /Cold|Wind Chill/.test(t) ? "Cold wind chills. Dress in layers and cover exposed skin." : "Freezing temperatures can harm plants and outdoor pipes."],
+  ["cold", "Dangerous cold", /Cold|Wind Chill|Freeze|Frost/, t => /Extreme Cold/.test(t) ? "Dangerously cold wind chills. Frostbite can happen fast; limit time outside." : /Cold|Wind Chill/.test(t) ? "Cold wind chills. Dress in layers and cover exposed skin." : "Freezing temperatures can harm plants and outdoor pipes."],
   ["heat", "Dangerous heat", /Heat/, t => /Extreme|Excessive/.test(t) ? "Dangerous heat. Limit outdoor activity, stay hydrated and check on others." : "Hot conditions. Take breaks and drink water."],
   ["wind", "Strong winds", /Wind|Dust/, t => /Dust Storm|Blowing Dust/.test(t) ? "Blowing dust can drop visibility to near zero. Pull off the road if caught in it." : /High Wind|Extreme/.test(t) ? "Damaging winds possible. Secure loose objects; travel may be difficult for high-profile vehicles." : "Gusty winds. Secure loose objects and use care driving."],
   ["coastal", "Coastal flooding & surf", /Coastal|Lakeshore|Surf|Rip Current|Beach/, t => /Warning/.test(t) ? "Coastal flooding or dangerous surf expected. Stay away from the water's edge." : /Watch/.test(t) ? "Coastal flooding is possible." : "Rough surf, rip currents or minor coastal flooding. Swim only near lifeguards."],
@@ -112,10 +112,12 @@ function findAreas(img) {
   return { areas, block, w, h };
 }
 
-// Left off the labels, key and cards on purpose: coastal flood and surf alerts, dense fog alerts, wind advisories
-// (High Wind Warnings and Watches are kept), and ocean (marine) alerts.
-// They stay visible on the NWS map itself.
-const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || /^Dense Fog|^(Lake )?Wind Advisory$/.test(t);
+// Left off the labels, key and cards on purpose. They stay visible on the NWS map itself.
+//   ocean (marine) alerts; coastal flood and surf alerts; dense fog; frost and freeze; air quality;
+//   wind advisories and High Wind Watches (High Wind Warnings are kept);
+//   flood watches, advisories and statements (Flood and Flash Flood Warnings are kept)
+const LEFT_OFF = /^Dense Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^(Flash )?Flood (Watch|Advisory|Statement)$/;
+const SKIP = t => MARINE_SET.has(t) || kindOf(t) === "coastal" || LEFT_OFF.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {
   const types = PALETTE[k].types.filter(t => !SKIP(t));
@@ -198,8 +200,8 @@ function draw(img, found, fc, now) {
 
   // Impact cards
   const CT = keyEnd + 16, colW = (W - 60 - 24) / 2, py = [CT, CT]; let cardSvg = "";
-  // Only left-off alerts (fog, wind advisories, coastal) are in effect: say so instead of a false "nothing active"
-  const list = cards.length ? cards : active && active.size ? [{ title: "No major land hazards", level: "", states: [], text: "Only wind advisories, fog or coastal alerts are in effect for the lower 48 right now. See weather.gov for details.", color: "#5aa95a", also: [] }] : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
+  // Only left-off alerts (see LEFT_OFF) are in effect: say so instead of a false "nothing active"
+  const list = cards.length ? cards : active && active.size ? [{ title: "No highlighted hazards", level: "", states: [], text: "Other NWS alerts shown in color on the map are still in effect. See weather.gov for details.", color: "#5aa95a", also: [] }] : fc ? [{ title: "No active watches, warnings or advisories", level: "", states: [], text: "The National Weather Service has no watches, warnings or advisories in effect for the lower 48 right now.", color: "#5aa95a", also: [] }] : [];
   for (const it of list) {
     const col = py[0] <= py[1] ? 0 : 1, x = 30 + col * (colW + 24), y = py[col];
     const where = it.states.length ? wrap(listStates(it.states, 14), 60) : [], lines = wrap(it.text, 56);
