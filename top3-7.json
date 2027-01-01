@@ -1,0 +1,49 @@
+{
+  "generated": "2027-01-01T16:55:03.325Z",
+  "headline": "Flash Flooding Possible in California and Oregon",
+  "sub": "Heavy Snow and High Winds Possible Across the West and Plains",
+  "top": [
+    {
+      "hazard": "flood",
+      "name": "Flash Flooding",
+      "where": "California and Oregon",
+      "states": [
+        "CA",
+        "OR"
+      ],
+      "when": "Jan 5",
+      "what": "Moderate Risk (Level 3 of 4)"
+    },
+    {
+      "hazard": "winter",
+      "name": "Heavy Snow",
+      "where": "California and Oregon",
+      "states": [
+        "CA",
+        "OR"
+      ],
+      "when": "Jan 3–7",
+      "what": "Difficult Travel Possible"
+    },
+    {
+      "hazard": "wind",
+      "name": "High Winds",
+      "where": "the Plains and West",
+      "states": [
+        "CO",
+        "ND",
+        "NE",
+        "NM",
+        "SD",
+        "TX",
+        "WY"
+      ],
+      "when": "Jan 3",
+      "what": "Gusts Over 55 mph Possible"
+    }
+  ],
+  "also": [
+    "flood"
+  ],
+  "missing": []
+}

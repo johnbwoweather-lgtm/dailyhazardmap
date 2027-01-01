@@ -1,0 +1,51 @@
+{
+  "generated": "2027-01-01T16:55:03.325Z",
+  "headline": "Heavy Snow Possible Across the West Coast",
+  "sub": "Heavy Precipitation and High Winds Possible Across the West and South",
+  "top": [
+    {
+      "hazard": "winter",
+      "name": "Heavy Snow",
+      "where": "the West Coast",
+      "states": [
+        "CA",
+        "OR",
+        "WA"
+      ],
+      "when": "Jan 8–12",
+      "what": "Moderate Risk, Difficult Travel Possible"
+    },
+    {
+      "hazard": "flood",
+      "name": "Heavy Precipitation",
+      "where": "the South and West",
+      "states": [
+        "CA",
+        "FL",
+        "GA",
+        "OR",
+        "SC"
+      ],
+      "when": "Jan 8–12",
+      "what": "Moderate Risk, Flooding Possible"
+    },
+    {
+      "hazard": "wind",
+      "name": "High Winds",
+      "where": "the West Coast",
+      "states": [
+        "CA",
+        "OR",
+        "WA"
+      ],
+      "when": "Jan 8–12",
+      "what": "Moderate Risk, Power Outages Possible"
+    }
+  ],
+  "also": [
+    "wind",
+    "winter",
+    "flood"
+  ],
+  "missing": []
+}

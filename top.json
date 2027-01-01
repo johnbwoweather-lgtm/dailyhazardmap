@@ -1,0 +1,54 @@
+{
+  "generated": "2027-01-01T16:54:59.314Z",
+  "headline": "Dangerous Flash Flooding in Southern California",
+  "sub": "Heavy Snow and Damaging Wind Across the West",
+  "top": [
+    {
+      "hazard": "flood",
+      "name": "Flash Flooding",
+      "where": "Southern California",
+      "states": [
+        "CA"
+      ],
+      "when": "Today & Tonight",
+      "what": "High Risk (Level 4 of 4)"
+    },
+    {
+      "hazard": "winter",
+      "name": "Heavy Snow",
+      "where": "the West",
+      "states": [
+        "AZ",
+        "CA",
+        "CO",
+        "NM",
+        "NV",
+        "UT",
+        "WY"
+      ],
+      "when": "Today–Sunday",
+      "what": "Up to 6 ft on the Highest Terrain"
+    },
+    {
+      "hazard": "wind",
+      "name": "Damaging Wind",
+      "where": "the West and Plains",
+      "states": [
+        "AZ",
+        "CA",
+        "TX"
+      ],
+      "when": "Today–Sunday",
+      "what": "Gusts up to 85 mph"
+    }
+  ],
+  "also": [
+    "fog",
+    "cold",
+    "wind",
+    "winter",
+    "flood",
+    "severe"
+  ],
+  "missing": []
+}
