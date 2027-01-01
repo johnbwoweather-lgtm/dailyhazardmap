@@ -11,7 +11,7 @@ const FONT = "Inter, DejaVu Sans", FONTS = { loadSystemFonts: true, defaultFontF
 // Watches and advisories always score 0: only warnings and the official SPC / WPC risk areas can be named.
 export const HZ = {
   tropical: { bold: "#a3195b", soft: "#e9a9c6", key: "Tropical", alerts: { "Hurricane Warning": 100, "Storm Surge Warning": 98, "Tropical Storm Warning": 85, "Hurricane Watch": 0, "Tropical Storm Watch": 0, "Storm Surge Watch": 0 } },
-  severe: { bold: "#c81e3a", soft: "#f07878", key: "Severe Storms", alerts: { "Tornado Warning": 75, "Severe Thunderstorm Warning": 0, "Tornado Watch": 0, "Severe Thunderstorm Watch": 0 } },
+  severe: { bold: "#c81e3a", soft: "#f07878", key: "Severe Storms", alerts: { "Tornado Warning": 0, "Severe Thunderstorm Warning": 0, "Tornado Watch": 0, "Severe Thunderstorm Watch": 0 } },
   flood: { bold: "#1b7f3b", soft: "#9ed0ac", key: "Flooding", alerts: { "Flash Flood Warning": 72, "Flood Warning": 0, "Flood Watch": 0, "Flash Flood Watch": 0, "Flood Advisory": 0 } },
   winter: { bold: "#2b67d8", soft: "#aac4f2", key: "Winter", alerts: { "Blizzard Warning": 90, "Ice Storm Warning": 90, "Winter Storm Warning": 78, "Lake Effect Snow Warning": 68, "Winter Storm Watch": 0, "Winter Weather Advisory": 0, "Avalanche Warning": 0 } },
   wind: { bold: "#c56a00", soft: "#f0cda0", key: "Wind", alerts: { "Extreme Wind Warning": 95, "High Wind Warning": 66, "High Wind Watch": 0, "Wind Advisory": 0 } },
