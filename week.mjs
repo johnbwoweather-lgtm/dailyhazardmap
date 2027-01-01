@@ -31,8 +31,8 @@ const ALERTS = {
   tropical: { "Hurricane Warning": [4, "WARN"], "Storm Surge Warning": [4, "WARN"], "Hurricane Watch": [3, "WATCH"], "Tropical Storm Warning": [3, "WARN"], "Storm Surge Watch": [2, "WATCH"], "Tropical Storm Watch": [2, "WATCH"] },
   flood: { "Flood Watch": [2, "WATCH"] }, // Flood Warnings and Flash Flood Warnings are left out on purpose
   winter: { "Blizzard Warning": [4, "WARN"], "Ice Storm Warning": [4, "WARN"], "Winter Storm Warning": [3, "WARN"], "Lake Effect Snow Warning": [3, "WARN"], "Winter Storm Watch": [2, "WATCH"] }, // Winter Weather Advisories are left out on purpose
-  cold: { "Extreme Cold Warning": [3, "WARN"], "Extreme Cold Watch": [2, "WATCH"], "Hard Freeze Warning": [2, "FREEZE"], "Freeze Warning": [1, "FREEZE"], "Cold Weather Advisory": [1, "ADV"] },
-  heat: { "Extreme Heat Warning": [3, "WARN"], "Excessive Heat Warning": [3, "WARN"], "Extreme Heat Watch": [2, "WATCH"], "Heat Advisory": [1, "ADV"] },
+  cold: { "Extreme Cold Warning": [3, "WARN"], "Extreme Cold Watch": [2, "WATCH"], "Hard Freeze Warning": [2, "FREEZE"], "Freeze Warning": [1, "FREEZE"] }, // no advisories on this map
+  heat: { "Extreme Heat Warning": [3, "WARN"], "Excessive Heat Warning": [3, "WARN"], "Extreme Heat Watch": [2, "WATCH"] },
   wind: { "Extreme Wind Warning": [4, "WARN"], "High Wind Warning": [3, "WARN"] }, // warnings only: High Wind Watches and Wind Advisories are left out on purpose
   fire: { "Red Flag Warning": [2, "RFW"], "Fire Weather Watch": [1, "WATCH"] },
 };

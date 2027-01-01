@@ -104,7 +104,8 @@ function findAreas(img) {
 //   wind advisories and High Wind Watches (High Wind Warnings are kept);
 //   every flood alert except Flash Flood Warnings; Severe Thunderstorm Warnings; Winter Storm Watches; Cold Weather Advisories
 const LEFT_OFF = /^(Dense|Freezing) Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^Flood |^Flash Flood Watch$|^Severe Thunderstorm Warning$|^Cold Weather Advisory$|^Winter Storm Watch$/;
-const SKIP = t => MARINE_SET.has(t) || COASTAL.test(t) || LEFT_OFF.test(t);
+// Warnings only: watches, advisories, alerts and statements are never labeled or listed in the key
+const SKIP = t => !/Warning$/.test(t) || MARINE_SET.has(t) || COASTAL.test(t) || LEFT_OFF.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {
   const types = PALETTE[k].types.filter(t => !SKIP(t));
