@@ -53,7 +53,7 @@ svg text{font-family:Inter,Arial,sans-serif}
 #national{font-family:Arial,Helvetica,sans-serif}#national .brand{letter-spacing:1px}
 #national h1{margin:8px 0 0;font-size:22px;line-height:1.25}
 .sec{margin:22px 0 0}.sec h2{margin:0 0 12px;padding-top:18px;border-top:1px solid var(--rule);font-size:18px}
-.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:end}@media(max-width:600px){.g2{gap:0 10px}.g2 .mc h3{font-size:14px;line-height:1.35}}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}@media(max-width:600px){.g2{gap:0 10px}.g2 .mc h3{font-size:14px;line-height:1.35}}
 .mc{margin-bottom:18px;scroll-margin-top:12px}.mc h3{margin:0 0 6px;font-size:16px;line-height:1.5;color:var(--ink)}
 button.pic{display:block;width:100%;height:auto;padding:0;border:1px solid var(--rule);border-radius:6px;background:#fff;overflow:hidden;cursor:zoom-in;color:var(--ink);font:14px/1.35 Arial,sans-serif;text-align:left}
 .pic img{display:block;width:100%;height:auto}
@@ -341,7 +341,7 @@ const NOAA = [
   ["Winter Weather", [["CONUS_Snow.png", "Snowfall Forecast"], ["CONUS_Ice.png", "Ice Accumulation Forecast"]]],
   ["Long Range Outlook and Hazards", [["610temp.new.gif", "6–10 Day Temperature"], ["610prcp.new.gif", "6–10 Day Precipitation"], ["814temp.new.gif", "8–14 Day Temperature"], ["814prcp.new.gif", "8–14 Day Precipitation"]], ["d814"]],
   ["Severe Storm Outlooks", [["swody1.png", "Day 1 · Today"], ["swody2.png", "Day 2 · Tomorrow"], ["swody3.png", "Day 3"], ["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8"]]],
-  ["Excessive Rainfall & Flooding", [["94ewbg.gif", "Excessive Rain · Day 1"], ["98ewbg.gif", "Excessive Rain · Day 2"], ["99ewbg.gif", "Excessive Rain · Day 3"], ["National_FHO.png", "Significant River Flood Outlook"]]],
+  ["Excessive Rainfall & Flooding", [["94ewbg.gif", "Excessive Rain · Day 1"], ["98ewbg.gif", "Excessive Rain · Day 2"], ["99ewbg.gif", "Excessive Rain · Day 3"], ["National_FHO.png", "River Flood Outlook"]]],
   ["Wildfire Risk", [["day1otlk_fire.gif", "Day 1"], ["day2otlk_fire.gif", "Day 2"]]]];
 const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // where the daily maps are published
 const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg") : SITE + (mirror ? "mirror/" : "") + f + "?h=" + Math.floor(Date.now() / 3e5);
