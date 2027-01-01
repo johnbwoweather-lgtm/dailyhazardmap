@@ -73,9 +73,16 @@ jobs:
           mkdir -p docs
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
+          mkdir -p docs/key
+          for n in 1 2 3 4 5 6; do curl -fsSL "$SITE/key/key-$n.png" -o "/tmp/k.png" && mv /tmp/k.png "docs/key/key-$n.png" || true; done
           for f in impacts.png impacts.json week.png week.json days3-7.png days3-7.json days8-14.png days8-14.json; do
             if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
           done
+      - name: Save the NWS Key Messages in effect
+        # Hurricane Center, WPC, National Water Center and CPC. Nothing in effect = nothing shown.
+        run: |
+          pip install --quiet --break-system-packages pillow || pip install --quiet pillow
+          python3 scripts/key_messages.py docs/key || echo "::warning::Key Messages could not be checked"
       - name: Draw the Days 3-7 and Days 8-14 maps
         # Saved as week.png and days8-14.png, same addresses as the earlier maps (week.mjs and outlook.mjs no longer run).
         run: node ahead.mjs || echo "::warning::A Days 3-7 or Days 8-14 map could not be built; keeping the previous one"
