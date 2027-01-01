@@ -12,7 +12,7 @@ import hashlib, io, json, re, sys, time, urllib.error, urllib.request
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 SLOTS, WIDTH, GAP = 6, 1600, 48            # GAP = clear space under each picture, so empty slots leave no gap in the email
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("docs/key")
@@ -106,6 +106,12 @@ def cpc():
 
 def picture(data):
     im = Image.open(io.BytesIO(data)).convert("RGB")
+    # The National Water Center sometimes posts one picture with the same message stacked twice: keep one.
+    h = im.height // 2
+    if im.width < im.height:
+        a, b2 = (im.crop((0, y, im.width, y + h)).convert("L").resize((60, 40)) for y in (0, im.height - h))
+        if sum(ImageStat.Stat(ImageChops.difference(a, b2)).mean) < 8:
+            im = im.crop((0, 0, im.width, h))
     im = im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS)
     page = Image.new("RGB", (WIDTH, im.height + GAP), "white")
     page.paste(im, (0, 0))
