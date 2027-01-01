@@ -137,7 +137,7 @@ function featureWeights(f) {
   const out = new Map();
   for (const p of polysOf(f.geometry)) {
     const [x0, y0, x1, y1] = bboxOf(p);
-    const step = Math.max(0.03, Math.sqrt(((x1 - x0) * (y1 - y0)) / 30)); // at most ~30 sample points per polygon
+    const step = Math.max(0.03, Math.sqrt(((x1 - x0) * (y1 - y0)) / 900)); // fine enough that a narrow band is not missed in any state
     let hits = 0;
     for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) {
       if (!pip(p, x, y)) continue; hits++;
