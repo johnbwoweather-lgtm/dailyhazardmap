@@ -6,7 +6,7 @@
 import { geoArea } from "d3-geo";
 import fs from "fs";
 import path from "path";
-import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels, keyRows, keyHeight } from "./lib.mjs";
 
 // (unused now that each hazard has its own map)
 const biggestPart = (feats, gp) => { let best = null, ba = 0;
@@ -71,15 +71,15 @@ function parseKML(text) {
 // ---------------------------------------------------------------- hazard vocabulary
 // color = map/bar fill; ink = darker shade for text on white (optional); darkLabel = dark text on filled cells (for light colors)
 const HZ = {
-  severe: { title: "Severe storms", tag: "SEVERE", color: "#eab308", ink: "#a16207", darkLabel: true },
-  flood: { title: "Heavy rain & flooding", tag: "RAIN", color: "#2f9e44" },
-  winter: { title: "Snow & ice", tag: "SNOW/ICE", color: "#1f6fd1" },
-  cold: { title: "Hazardous cold", tag: "COLD", color: "#3fb7c9" },
-  warm: { title: "Much above normal temps", tag: "WARM", color: "#f08c00" },
-  heat: { title: "Hazardous heat", tag: "HEAT", color: "#e4572e" },
-  wind: { title: "High winds", tag: "WIND", color: "#b8894a" },
-  coastal: { title: "High seas & waves", tag: "WAVES", color: "#8e44ad" },
-  fire: { title: "Wildfire risk", tag: "FIRE", color: "#d9480f" },
+  severe: { title: "Severe Storms", tag: "SEVERE", color: "#eab308", ink: "#a16207", darkLabel: true },
+  flood: { title: "Heavy Rain & Flooding", tag: "RAIN", color: "#2f9e44" },
+  winter: { title: "Snow & Ice", tag: "SNOW/ICE", color: "#1f6fd1" },
+  cold: { title: "Hazardous Cold", tag: "COLD", color: "#3fb7c9" },
+  warm: { title: "Much Above Normal Temps", tag: "WARM", color: "#f08c00" },
+  heat: { title: "Hazardous Heat", tag: "HEAT", color: "#e4572e" },
+  wind: { title: "High Winds", tag: "WIND", color: "#b8894a" },
+  coastal: { title: "High Seas & Waves", tag: "WAVES", color: "#8e44ad" },
+  fire: { title: "Wildfire Risk", tag: "FIRE", color: "#d9480f" },
   drought: { title: "Drought", tag: "DROUGHT", color: "#a07c32" },
 };
 const COMPOSITE = {
@@ -199,6 +199,9 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
     const pw = (W - 40 - GAP * (row.length - 1)) / row.length;
     // the box title grows so that every state fits
     const stateLines = r => wrap(r.states.join(", "), row.length === 1 ? 130 : 62), extra = 18 * (Math.max(1, ...row.map(r => stateLines(r).length)) - 1), HEAD = 58 + extra, PH = PH0 + extra;
+    const keyText = e => titleCase(e.long.replace(/^(slight|moderate|high) risk of .*/i, "$1 risk"));
+    const keyItems = r => { const evs = ev.filter(e => e.hz === r.hz); return [...new Set(evs.map(e => e.level))].sort((a, b) => a - b).map(level => ({ level, text: [...new Set(evs.filter(e => e.level === level).map(keyText))].join(" / ") })); };
+    const KH = Math.max(...row.map(r => keyHeight(keyItems(r), pw)));
     row.forEach((r, k) => {
       const x = 20 + k * (pw + GAP), c = HZ[r.hz].color;
       const evs = ev.filter(e => e.hz === r.hz).sort((a, b) => a.level - b.level);
@@ -220,18 +223,12 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
         const key2 = `${name}|${md}|${Math.round(k.cx / 40)}|${Math.round(k.cy / 40)}`; if (seenLbl.has(key2)) continue;
         seenLbl.add(key2); items.push({ cx: k.cx, cy: k.cy, name, md, ink: HZ[r.hz].ink });
       }
-      const labels = placeLabels(items, [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 40], row.length === 1 ? 14 : 10);
+      // Days 8–14: no labels on the map, the key at the bottom of each box explains the colors
+      const labels = mapsOnly ? "" : placeLabels(items, [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 40], row.length === 1 ? 14 : 10);
       // Key: the levels on this map, lightest to darkest
-      const lv = []; for (const e of evs) if (!lv.some(l => l.long === e.long)) lv.push(e);
-      let kx = x + 14, key = "";
-      const keyText = e => cap(e.long.replace(/^(slight|moderate|high) risk of .*/i, "$1 risk"));
-      const chars = lv.slice(-4).reduce((n, e) => n + keyText(e).length, 0), fs = Math.min(12, 12 * (pw - 24 - 30 * Math.min(4, lv.length)) / (chars * 7.2));
-      for (const e of lv.slice(-4)) { const t = keyText(e);
-        key += `<rect x="${kx}" y="${y + PH - 30}" width="14" height="12" rx="2" fill="${c}" fill-opacity="${op(e.level)}" stroke="${c}" stroke-width="1.5"/><text x="${kx + 19}" y="${y + PH - 19}" font-size="${fs.toFixed(1)}" fill="#1f2933">${esc(t)}</text>`;
-        kx += 30 + t.length * 7.2 * fs / 12; }
-      if (key) key = `<rect x="${x + 8}" y="${y + PH - 36}" width="${kx - x - 4}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>` + key;
+      const key = keyRows(x, y + PH, pw, KH, keyItems(r).map(k => ({ ...k, fill: c, opacity: op(k.level), line: c })));
       panels += `<g>
-        <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
+        <rect x="${x}" y="${y}" width="${pw}" height="${PH + KH}" rx="10" fill="#fff"/><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}" fill="#dbe9f5"/>
         <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
         <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
         <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
@@ -248,7 +245,7 @@ function draw({ title, days, rows, ev, missing, sourceLine, src, mapsOnly }) {
         ${key}
       </g>`;
     });
-    y += PH + GAP;
+    y += PH + KH + GAP;
   }
   if (!shown.length) {
     const gp = makeProjection(W, y, 470);
@@ -306,7 +303,7 @@ ${alertSvg}
 ${panels}
 ${grid}${cards}
 <text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">${esc(sourceLine)}</text>
-<text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Extended outlooks are less certain and may change. Generated automatically; see official products for detail.</text>
+<text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Extended outlooks are less certain and may change.</text>
 ${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
 </svg>`;
 }

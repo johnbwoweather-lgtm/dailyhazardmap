@@ -1,7 +1,7 @@
 // BWO week-ahead weather hazards (today + next 6 days, including everything on the WPC Days 3-7 outlook): one map box per hazard
 //   node week.mjs                       -> live data, writes docs/week.png
 //   node week.mjs --fixtures DIR        -> saved JSON files instead (testing)
-import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels } from "./lib.mjs";
+import { MS, BBOX, GEO, TZ, getJSON, getAlertsChecked, clean, statesOf, listStates, makeProjection, nation, borders, esc, wrap, writeOutputs, boxRows, boxPath, placeLabels, keyRows, keyHeight } from "./lib.mjs";
 
 const args = process.argv.slice(2);
 const FIX = args.includes("--fixtures") ? args[args.indexOf("--fixtures") + 1] : null;
@@ -29,8 +29,8 @@ const FIRE_LAYERS = [1, 4, 8, 11, 14, 17, 20];       // SPC fire Day 1..7 (Days 
 
 const ALERTS = {
   tropical: { "Hurricane Warning": [4, "WARN"], "Storm Surge Warning": [4, "WARN"], "Hurricane Watch": [3, "WATCH"], "Tropical Storm Warning": [3, "WARN"], "Storm Surge Watch": [2, "WATCH"], "Tropical Storm Watch": [2, "WATCH"] },
-  flood: { "Flash Flood Warning": [3, "WARN"], "Flood Warning": [2, "WARN"], "Flood Watch": [2, "WATCH"] },
-  winter: { "Blizzard Warning": [4, "WARN"], "Ice Storm Warning": [4, "WARN"], "Winter Storm Warning": [3, "WARN"], "Lake Effect Snow Warning": [3, "WARN"], "Winter Storm Watch": [2, "WATCH"], "Winter Weather Advisory": [1, "ADV"] },
+  flood: { "Flood Watch": [2, "WATCH"] }, // Flood Warnings and Flash Flood Warnings are left out on purpose
+  winter: { "Blizzard Warning": [4, "WARN"], "Ice Storm Warning": [4, "WARN"], "Winter Storm Warning": [3, "WARN"], "Lake Effect Snow Warning": [3, "WARN"], "Winter Storm Watch": [2, "WATCH"] }, // Winter Weather Advisories are left out on purpose
   cold: { "Extreme Cold Warning": [3, "WARN"], "Extreme Cold Watch": [2, "WATCH"], "Hard Freeze Warning": [2, "FREEZE"], "Freeze Warning": [1, "FREEZE"], "Cold Weather Advisory": [1, "ADV"] },
   heat: { "Extreme Heat Warning": [3, "WARN"], "Excessive Heat Warning": [3, "WARN"], "Extreme Heat Watch": [2, "WATCH"], "Heat Advisory": [1, "ADV"] },
   wind: { "Extreme Wind Warning": [4, "WARN"], "High Wind Warning": [3, "WARN"] }, // warnings only: High Wind Watches and Wind Advisories are left out on purpose
@@ -53,16 +53,16 @@ async function load() {
 
 // ---------------------------------------------------------------- normalize into day-by-day events
 const HZ = {
-  severe: { title: "Severe storms", tag: "SEVERE", color: "#e8a800" },
-  flood: { title: "Heavy rain & flooding", tag: "FLOODING", color: "#146c2e" },
-  winter: { title: "Winter weather", tag: "WINTER", color: "#5b7fd6" },
-  cold: { title: "Hazardous cold", tag: "COLD", color: "#3fb7c9" },
-  heat: { title: "Hazardous heat", tag: "HEAT", color: "#e4572e" },
-  wind: { title: "High winds", tag: "WIND", color: "#b8894a" },
-  fire: { title: "Fire weather", tag: "FIRE", color: "#d9480f" },
-  tropical: { title: "Tropical storms", tag: "TROPICAL", color: "#d7263d" },
-  warm: { title: "Unusual warmth", tag: "WARM", color: "#f08c00" },
-  coastal: { title: "High seas & waves", tag: "WAVES", color: "#8e44ad" },
+  severe: { title: "Severe Storms", tag: "SEVERE", color: "#e8a800" },
+  flood: { title: "Heavy Rain & Flooding", tag: "FLOODING", color: "#146c2e" },
+  winter: { title: "Winter Weather", tag: "WINTER", color: "#5b7fd6" },
+  cold: { title: "Hazardous Cold", tag: "COLD", color: "#3fb7c9" },
+  heat: { title: "Hazardous Heat", tag: "HEAT", color: "#e4572e" },
+  wind: { title: "High Winds", tag: "WIND", color: "#b8894a" },
+  fire: { title: "Fire Weather", tag: "FIRE", color: "#d9480f" },
+  tropical: { title: "Tropical Storms", tag: "TROPICAL", color: "#d7263d" },
+  warm: { title: "Unusual Warmth", tag: "WARM", color: "#f08c00" },
+  coastal: { title: "High Seas & Waves", tag: "WAVES", color: "#8e44ad" },
 };
 const SPC_CAT = { MRGL: [1, "Marginal risk"], SLGT: [2, "Slight risk"], ENH: [3, "Enhanced risk"], MDT: [4, "Moderate risk"], HIGH: [5, "High risk"] };
 const ERO_CAT = [[/high/i, 4, "HIGH", "High risk"], [/moderate/i, 3, "MDT", "Moderate risk"], [/slight/i, 2, "SLGT", "Slight risk"], [/marginal/i, 1, "MRGL", "Marginal risk"]];
@@ -217,6 +217,9 @@ function draw(rows, ev, missing) {
     const pw = (W - 40 - GAP * (row.length - 1)) / row.length, y = top;
     // the box title grows so that every state fits
     const stateLines = r => wrap(r.states.join(", "), row.length === 1 ? 130 : 62), extra = 18 * (Math.max(1, ...row.map(r => stateLines(r).length)) - 1), HEAD = 58 + extra, PH = PH0 + extra;
+    // Key: one color per risk level, with the hazards shown at that level
+    const keyItems = r => { const evs = ev.filter(e => e.hz === r.hz); return [...new Set(evs.map(e => e.level))].sort((a, b) => a - b).map(level => ({ level, text: [...new Set(evs.filter(e => e.level === level).map(e => shortName(e.long)))].join(" / ") })); };
+    const KH = Math.max(...row.map(r => keyHeight(keyItems(r), pw)));
     row.forEach((r, k) => {
       const x = 20 + k * (pw + GAP), c = HZ[r.hz].color, evs = ev.filter(e => e.hz === r.hz);
       const gp = boxPath([...new Set(evs.map(e => e.f))], x, y + HEAD, pw, PH - HEAD);
@@ -237,13 +240,13 @@ function draw(rows, ev, missing) {
         groups.push(...mine.filter((g, i) => g.sum >= 120 || !i)); }
       // the biggest area of every hazard name first, then the rest
       const first = new Set(); for (const g of groups.slice().sort((a, b) => b.sum - a.sum)) if (![...first].some(h => h.long === g.long)) first.add(g);
+      // Only Winter Storm Warnings are labeled on the map; everything else is in the key at the bottom of each box
       groups.sort((a, b) => first.has(b) - first.has(a) || b.level - a.level || b.sum - a.sum);
-      const labels = placeLabels(groups.map(g => ({ cx: g.cx, cy: g.cy, name: shortName(g.long), md: mdRanges(g.ix) })),
-        [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 40], row.length === 1 ? 14 : 11);
-      const kw = levels.length * 18 + 160;
-      const key = levels.length > 1 ? `<rect x="${x + 8}" y="${y + PH - 32}" width="${kw}" height="24" rx="5" fill="#fff" fill-opacity="0.92" stroke="#e2e5e9"/>${levels.map((lv, i) => `<rect x="${x + 16 + i * 18}" y="${y + PH - 26}" width="14" height="12" rx="2" fill="${tint(lv)}" stroke="${c}" stroke-width="1.5"/>`).join("")}<text x="${x + 22 + levels.length * 18}" y="${y + PH - 15.5}" font-size="12" fill="#1f2933">Darker = higher risk</text>` : "";
+      const labels = placeLabels(groups.filter(g => g.long === "Winter Storm Warning").map(g => ({ cx: g.cx, cy: g.cy, name: shortName(g.long), md: mdRanges(g.ix) })),
+        [...new Set(evs.map(e => gp(e.f)).filter(Boolean))].join(""), [x, y + HEAD + 2, pw, PH - HEAD - 8], row.length === 1 ? 14 : 11);
+      const key = keyRows(x, y + PH, pw, KH, keyItems(r).map(k => ({ ...k, fill: tint(k.level), line: c })));
       panels += `<g>
-        <rect x="${x}" y="${y}" width="${pw}" height="${PH}" rx="10" fill="#dbe9f5"/>
+        <rect x="${x}" y="${y}" width="${pw}" height="${PH + KH}" rx="10" fill="#fff"/><rect x="${x}" y="${y + HEAD}" width="${pw}" height="${PH - HEAD}" fill="#dbe9f5"/>
         <path d="M${x} ${y + HEAD}V${y + 10}a10 10 0 0 1 10 -10H${x + pw - 10}a10 10 0 0 1 10 10V${y + HEAD}Z" fill="#fff"/>
         <rect x="${x}" y="${y}" width="7" height="${HEAD}" fill="${c}"/>
         <text x="${x + 20}" y="${y + 26}" font-size="20" font-weight="700" fill="#0f2a3d">${esc(HZ[r.hz].title)}</text>
@@ -253,7 +256,7 @@ function draw(rows, ev, missing) {
         <g clip-path="url(#clip-${r.hz})"><path d="${gp(nation)}" fill="#fff" stroke="#9aa5b1" stroke-width="1.2"/>${shapes}
         <path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.8" stroke-opacity="0.6"/><path d="${gp(nation)}" fill="none" stroke="#7d8894" stroke-width="1.2"/>${labels}</g>${key}</g>`;
     });
-    top += PH + GAP;
+    top += PH + KH + GAP;
   }
   if (!shown.length) { const gp = makeProjection(W, top, 470);
     panels += `<rect x="20" y="${top}" width="${W - 40}" height="470" rx="10" fill="#dbe9f5"/><path d="${gp(nation)}" fill="#fff" stroke="#7d8894" stroke-width="1.1"/><path d="${gp(borders)}" fill="none" stroke="#6f7b87" stroke-width="0.7" stroke-opacity="0.55"/>`; top += 470 + GAP; }
@@ -262,7 +265,7 @@ function draw(rows, ev, missing) {
   // Maps only: no day-by-day grid or cards below them
   if (!rows.length) { panels += `<text x="30" y="${top + 14}" font-size="17" fill="#1f2933">No significant hazards are highlighted in NOAA outlooks for the next seven days.</text>`; top += 26; }
   const footY = top + 6;
-  const H = footY + (missing.length ? 74 : 52);
+  const H = footY + (missing.length ? 54 : 32);
   const range = `${DAYS[0].short} ${DAYS[0].md} – ${DAYS[6].short} ${DAYS[6].md}`;
   const time = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 
@@ -271,12 +274,11 @@ function draw(rows, ev, missing) {
 <rect width="${W}" height="${MAP_TOP - 10}" fill="#0f2a3d"/>
 <text x="30" y="46" font-size="32" font-weight="700" fill="#fff">Week Ahead Weather Hazards</text>
 <text x="30" y="74" font-size="18" fill="#b9def2">${esc(range)}</text>
-<text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">NOAA outlooks &amp; NWS alerts as of ${esc(time)} CT</text>
+<text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">Updated ${esc(time)} CT</text>
 ${alertSvg}
 ${panels}
-<text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Days 4–7 have lower confidence and may change. Sources: NOAA Storm Prediction Center, Weather Prediction Center, National Weather Service.</text>
-<text x="30" y="${footY + 36}" font-size="14" fill="#5f6b78">Generated automatically from official outlooks; see NWS products for detail.</text>
-${missing.length ? `<text x="30" y="${footY + 58}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
+<text x="30" y="${footY + 16}" font-size="14" fill="#5f6b78">Sources: NOAA SPC, WPC and NWS. Days 4–7 are less certain.</text>
+${missing.length ? `<text x="30" y="${footY + 38}" font-size="14" font-weight="700" fill="#c2410c">Not available at build time: ${esc(missing.join(", "))}</text>` : ""}
 </svg>`;
 }
 

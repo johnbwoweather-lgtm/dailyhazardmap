@@ -85,11 +85,11 @@ dialog{width:min(1500px,96vw);max-width:none;height:94vh;max-height:none;padding
   <main id="out" hidden>
     <div class="top"><span class="brand">BLUE WATER <b>OUTLOOK</b></span><span class="t" id="when"></span></div>
     <div id="place" role="heading" aria-level="1"></div>
-    <section><h2 class="first">7-day forecast</h2><div class="week" id="week"></div></section>
+    <section><h2 class="first">7-Day Forecast</h2><div class="week" id="week"></div></section>
     <div class="charts" id="charts"></div>
-    <div id="detail"><h2>Detailed forecast</h2><div class="txt" id="txt"></div></div>
-    <div id="alertbox"><h2>Alerts in effect here</h2><div id="alerts"></div></div>
-    <section id="gridbox"><h2>Hazards for the next 7 days</h2>
+    <div id="detail"><h2>Detailed Forecast</h2><div class="txt" id="txt"></div></div>
+    <div id="alertbox"><h2>Alerts in Effect Here</h2><div id="alerts"></div></div>
+    <section id="gridbox"><h2>Hazards for the Next 7 Days</h2>
     <div class="scroll"><table id="grid"></table></div>
     <div class="key"><span><i class="l1"></i>Low</span><span><i class="l2"></i>Moderate</span><span><i class="l3"></i>High</span><span><i class="l4"></i>Extreme</span><span><i style="background:#eef2f6"></i>No significant risk</span></div></section>
     <div class="foot" id="foot"></div>
@@ -108,7 +108,7 @@ const API = "https://api.weather.gov", MS = "https://mapservices.weather.noaa.go
 const STATES = {AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"District of Columbia",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
 
 // ---------- hazard rules: same alert levels as the week-ahead map, same thresholds as the BWO Monitor flags
-const HZ = { tropical: "Tropical storm", severe: "Severe storms", flood: "Heavy rain and flooding", winter: "Snow and ice", wind: "Wind", cold: "Cold", heat: "Heat", fire: "Fire weather" };
+const HZ = { tropical: "Tropical Storm", severe: "Severe Storms", flood: "Heavy Rain and Flooding", winter: "Snow and Ice", wind: "Wind", cold: "Cold", heat: "Heat", fire: "Fire Weather" };
 const ALERTS = {
   tropical: { "Hurricane Warning": 4, "Storm Surge Warning": 4, "Hurricane Watch": 3, "Tropical Storm Warning": 3, "Storm Surge Watch": 2, "Tropical Storm Watch": 2 },
   severe: { "Tornado Warning": 4, "Severe Thunderstorm Warning": 3, "Tornado Watch": 3, "Severe Thunderstorm Watch": 2 },
@@ -332,15 +332,15 @@ $("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").va
 $("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; redraw(true); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; redraw(); });
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
-const BWO = [["hazards", "Today's hazards", "impacts.png", "Today's weather hazards: active NWS watches, warnings and advisories, with impacts"], ["week", "Week ahead", "week.png", "Week ahead weather hazards"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 hazards outlook"]];
+const BWO = [["hazards", "Today's Hazards", "impacts.png", "Today's Weather Hazards"], ["week", "Week Ahead", "week.png", "Week Ahead Weather Hazards"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 Hazards Outlook"]];
 // Same order as the daily email: sections of NOAA maps, with Days 8–14 at the end of Long Range (Days 3–7 is part of Week ahead).
 // Each section: title, maps [file, title], BWO maps at the end
 const NOAA = [
-  ["Forecast Maps & Precipitation", [["noaad2.png", "Tomorrow's weather"], ["noaad3.png", "Day 3 weather"], ["p168i.gif", "Next 7 day precipitation"]]],
-  ["Winter Weather", [["CONUS_Snow.png", "Snowfall forecast"], ["CONUS_Ice.png", "Ice accumulation forecast"]]],
-  ["Long Range Outlook and Hazards", [["610temp.new.gif", "6–10 day temperature"], ["610prcp.new.gif", "6–10 day precipitation"], ["814temp.new.gif", "8–14 day temperature"], ["814prcp.new.gif", "8–14 day precipitation"]], ["d814"]],
+  ["Forecast Maps & Precipitation", [["noaad2.png", "Tomorrow's Weather"], ["noaad3.png", "Day 3 Weather"], ["p168i.gif", "Next 7 Day Precipitation"]]],
+  ["Winter Weather", [["CONUS_Snow.png", "Snowfall Forecast"], ["CONUS_Ice.png", "Ice Accumulation Forecast"]]],
+  ["Long Range Outlook and Hazards", [["610temp.new.gif", "6–10 Day Temperature"], ["610prcp.new.gif", "6–10 Day Precipitation"], ["814temp.new.gif", "8–14 Day Temperature"], ["814prcp.new.gif", "8–14 Day Precipitation"]], ["d814"]],
   ["Severe Storm Outlooks", [["swody1.png", "Day 1 · Today"], ["swody2.png", "Day 2 · Tomorrow"], ["swody3.png", "Day 3"], ["day48prob.gif", SNAP ? "Days 4–8 (Day 4 shown)" : "Days 4–8"]]],
-  ["Excessive Rainfall & Flooding", [["94ewbg.gif", "Excessive rain · Day 1"], ["98ewbg.gif", "Excessive rain · Day 2"], ["99ewbg.gif", "Excessive rain · Day 3"], ["National_FHO.png", "Significant river flood outlook"]]],
+  ["Excessive Rainfall & Flooding", [["94ewbg.gif", "Excessive Rain · Day 1"], ["98ewbg.gif", "Excessive Rain · Day 2"], ["99ewbg.gif", "Excessive Rain · Day 3"], ["National_FHO.png", "Significant River Flood Outlook"]]],
   ["Wildfire Risk", [["day1otlk_fire.gif", "Day 1"], ["day2otlk_fire.gif", "Day 2"]]]];
 const SITE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/";      // where the daily maps are published
 const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg") : SITE + (mirror ? "mirror/" : "") + f + "?h=" + Math.floor(Date.now() / 3e5);

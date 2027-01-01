@@ -102,8 +102,8 @@ function findAreas(img) {
 // Left off the labels and key on purpose. They stay visible on the NWS map itself.
 //   ocean (marine) alerts; coastal flood and surf alerts; dense and freezing fog; frost and freeze; air quality;
 //   wind advisories and High Wind Watches (High Wind Warnings are kept);
-//   every flood alert except Flash Flood Warnings
-const LEFT_OFF = /^(Dense|Freezing) Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^Flood |^Flash Flood Watch$/;
+//   every flood alert except Flash Flood Warnings; Severe Thunderstorm Warnings; Cold Weather Advisories
+const LEFT_OFF = /^(Dense|Freezing) Fog|Freeze |^Frost |^Air Quality|^(Lake )?Wind Advisory$|^High Wind Watch$|^Flood |^Flash Flood Watch$|^Severe Thunderstorm Warning$|^Cold Weather Advisory$/;
 const SKIP = t => MARINE_SET.has(t) || COASTAL.test(t) || LEFT_OFF.test(t);
 // Which alert a color stands for: the most serious one in the NWS alert list (never a skipped one)
 function nameFor(k, active) {
@@ -179,7 +179,7 @@ function draw(img, found, fc, now) {
 <rect width="${W}" height="${H}" fill="#f4f6f8"/>
 <rect width="${W}" height="${TOP - 10}" fill="#0f2a3d"/>
 <text x="30" y="46" font-size="32" font-weight="700" fill="#fff">Today's Weather Hazards</text>
-<text x="30" y="74" font-size="18" fill="#b9def2">${esc(date)} · Active NWS watches, warnings &amp; advisories</text>
+<text x="30" y="74" font-size="18" fill="#b9def2">${esc(date)} · Active NWS Watches, Warnings &amp; Advisories</text>
 <text x="${W - 30}" y="74" text-anchor="end" font-size="15" fill="#b9def2">Built ${esc(time)} CT</text>
 <rect x="${PAD - 2}" y="${TOP - 2}" width="${IW + 4}" height="${keyEnd - TOP + 4}" rx="6" fill="#fff" stroke="#d6dee8"/>
 <image x="${PAD}" y="${TOP}" width="${IW}" height="${IH}" preserveAspectRatio="none" xlink:href="data:image/png;base64,${b64}" href="data:image/png;base64,${b64}"/>

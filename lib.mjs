@@ -243,6 +243,15 @@ export function placeLabels(items, shapes, box, max) {
   return out;
 }
 
+// ---------- key strip under a box map: items { text, fill, opacity, line }, wrapped onto as many rows as needed
+const keyLayout = (items, w) => { const out = []; let x = 14, row = 0;
+  for (const it of items) { const iw = 24 + it.text.length * 7.7 + 18; if (x > 14 && x + iw > w - 4) { x = 14; row++; } out.push({ it, x, row }); x += iw; }
+  return { out, rows: row + 1 }; };
+export const keyHeight = (items, w) => keyLayout(items, w).rows * 22 + 12;
+export function keyRows(x, y, w, h, items) {
+  return keyLayout(items, w).out.map(({ it, x: dx, row }) => `<rect x="${x + dx}" y="${y + 10 + row * 22}" width="15" height="13" rx="2" fill="${it.fill}" fill-opacity="${it.opacity ?? 1}" stroke="${it.line}" stroke-width="1.5"/><text x="${x + dx + 22}" y="${y + 21 + row * 22}" font-size="13" fill="#1f2933">${esc(it.text)}</text>`).join("");
+}
+
 // ---------- text + output
 export const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 export function wrap(text, max) {
