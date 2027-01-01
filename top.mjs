@@ -33,10 +33,9 @@ const whatOf = types => ((text && text.features) || []).map(f => f.properties ||
   .map(p => ((/\*\s*WHAT\.\.\.([\s\S]*?)(?:\n\s*\n\*|\n\*|$)/.exec(p.description || "") || [])[1] || "").replace(/\s+/g, " "));
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 function gusts(types) { const v = whatOf(types).flatMap(t => [...t.matchAll(/gust[a-z]*[^.]*?(\d{2,3})(?:\s*(?:to|-)\s*(\d{2,3}))?\s*mph/gi)].map(m => +(m[2] || m[1]))).filter(n => n >= 40 && n <= 200); return v.length ? Math.max(...v) : 0; }
-function snow(types) { // largest forecast snow total, in inches
-  const v = whatOf(types).flatMap(t => t.split(/(?<=[.;])\s+/)).filter(s => /snow|accumulation/i.test(s) && !/ice accumulation|glaze/i.test(s)).flatMap(s =>
-    [...s.matchAll(/(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*(inch(?:es)?|feet|foot|ft)\b/gi)].filter(m => !/^\s*(and above|elevation)/i.test(s.slice(m.index + m[0].length)) && !/(above|below|to|between|over|at|near)\s*[\d,]*$/i.test(/f/i.test(m[2][0]) && +m[1] > 20 ? s.slice(0, m.index) : "x"))
-      .map(m => { const n = WORDS[m[1].toLowerCase()] || +m[1]; return /^f/i.test(m[2]) ? (n <= 12 ? n * 12 : 0) : n; })).filter(n => n > 0 && n <= 144);
+function snow(types) { // largest forecast snow total, in inches. Elevations ("above 8000 feet") are too big to count as snow.
+  const v = whatOf(types).filter(t => /snow/i.test(t)).flatMap(t => [...t.matchAll(/(\d[\d,]*(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*(inch(?:es)?|feet|foot|ft)\b/gi)]
+    .map(m => { const n = WORDS[m[1].toLowerCase()] || +m[1].replace(/,/g, ""); return /^f/i.test(m[2]) ? (n <= 12 ? n * 12 : 0) : n; })).filter(n => n > 0 && n <= 144);
   return v.length ? Math.max(...v) : 0; }
 
 // ---------------------------------------------------------------- when
@@ -61,8 +60,8 @@ for (const [k, h] of Object.entries(HZ)) {
   if (k === "flood" && ero) { const r = f => ERO.find(([re]) => re.test(f.properties.outlook || "")), c = clean(ero).filter(r).sort((a, b) => r(b)[1] - r(a)[1]), top = c[0];
     if (top) { const [, score, nm, n] = r(top), lead = c.filter(f => r(f) === r(top)); if (!best || score >= best.score) best = { k, score, name: "Flash Flooding", feats: lead, lead, what: `${nm} Risk (Level ${n} of 4)`, when: "Today & Tonight" }; } }
   if (!best) continue;
-  if (k === "wind") { const v = gusts(best.types); if (v) best.what = `Gusts up to ${v} mph`; }
-  if (k === "winter") { const v = snow(best.types); if (v >= 6 && best.name === "Winter Storm") best.name = "Heavy Snow"; if (v >= 4 && best.name !== "Ice Storm") best.what = v >= 24 ? `Up to ${Math.floor(v / 12)} ft on the Highest Terrain` : `Up to ${Math.round(v)} in. of Snow`; }
+  if (k === "wind") { const v = gusts(best.types); if (v) { best.what = `Gusts up to ${v} mph`; console.log("  strongest gust text:", whatOf(best.types).find(t => t.includes(String(v)))); } }
+  if (k === "winter") { const v = snow(best.types); console.log("  most snow:", v, "in. from:", whatOf(best.types).find(t => t.includes(String(v)) || t.includes(`${v / 12} feet`))); if (v >= 6 && best.name === "Winter Storm") best.name = "Heavy Snow"; if (v >= 4 && best.name !== "Ice Storm") best.what = v >= 24 ? `Up to ${Math.floor(v / 12)} ft on the Highest Terrain` : `Up to ${Math.round(v)} in. of Snow`; }
   const pl = place(best.feats); best.title = best.name; best.st = pl.st; best.where = pl.name; best.when = best.when || when(best.feats);
   if (best.st.length) threats.push(best);
 }

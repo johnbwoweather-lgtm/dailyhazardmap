@@ -30,7 +30,7 @@ const regionOf = s => Object.keys(REGION).find(r => REGION[r].split(" ").include
 const and = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 // "Southern California", "Ohio and Indiana", "the West", "the Plains and Midwest"
 export function place(feats) {
-  const st = statesOf(feats, 0.04);
+  const st = statesOf(feats, 0.02);
   if (!st.length) return { st, name: "" };
   if (st.length === 1) { const s = st[0], r = LAT[s]; if (r) { const [[, a], [, b]] = geoBounds({ type: "FeatureCollection", features: feats }), lo = (a - r[0]) / (r[1] - r[0]), hi = (b - r[0]) / (r[1] - r[0]); if (hi < 0.5) return { st, name: "Southern " + AB[s] }; if (lo > 0.5) return { st, name: "Northern " + AB[s] }; } return { st, name: AB[s] }; }
   if (st.length === 2) return { st, name: and(st.map(s => AB[s])) };
@@ -47,9 +47,10 @@ const LEVEL = s => s >= 84 ? "Dangerous " : "";
 const inThe = p => p === "Much of the Country" ? "Across Much of the Country" : /^the /.test(p) ? `Across ${p}` : `in ${p}`;
 const plainName = t => /^(Dangerous|Damaging|Extreme|Hurricane|Blizzard|Ice|Tropical|Heavy)/.test(t.title) ? t.title : LEVEL(t.score) + t.title;
 // first line: the biggest threat and where. Second line: the others.
-export function headline(top, quiet) {
+export function headline(top, quiet, outlook) {
+  const may = outlook ? " Possible" : "";
   const t0 = top[0], rest = top.slice(1); if (!t0) return quiet;
-  return [`${plainName(t0)} ${inThe(t0.where)}`, rest.length ? `${and(rest.map(t => t.title))} ${inThe(place(rest.flatMap(t => t.feats)).name)}` : t0.what];
+  return [`${outlook ? t0.title : plainName(t0)}${may} ${inThe(t0.where)}`, rest.length ? `${and(rest.map(t => t.title))}${may} ${inThe(place(rest.flatMap(t => t.feats)).name)}` : t0.what];
 }
 
 // ---------------------------------------------------------------- drawing
@@ -78,7 +79,7 @@ const cross = (a, b) => { const s = (p, q, r, t, u, v) => (r - p) * (v - q) - (t
 // o: { file, kicker, top, soft: { hazard: [areas] }, fronts, hl, softTitle, source, missing, now, quiet }
 // top: [{ k: hazard, title, where, st: [states], when, what, feats }] most serious first
 export function drawMap(o) {
-  const { top, missing, now } = o, [head, sub] = headline(top, o.quiet), softKeys = SOFT_ORDER.filter(k => (o.soft[k] || []).length);
+  const { top, missing, now } = o, [head, sub] = headline(top, o.quiet, o.outlook), softKeys = SOFT_ORDER.filter(k => (o.soft[k] || []).length);
   // soft areas first, then the top threats (least serious first, so number 1 is never covered)
   const softSvg = softKeys.map(k => area(o.soft[k], HZ[k].soft)).join(""), boldSvg = top.slice().reverse().map(t => area(t.feats, HZ[t.k].bold)).join("");
 const KIND = { "Cold Front Valid": "cold", "Warm Front Valid": "warm", "Stationary Front Valid": "stalled", "Occluded Front Valid": "occluded" }, seenFront = new Set();
@@ -123,7 +124,7 @@ const tagSvg = tags.map(({ x, y, w, h, L, i }) => { const t = top[i], c = HZ[t.k
 let KY = MT + MH + 37; const keyRow = (title, items) => { if (!items.length) return ""; let x = 236, o = `<text x="44" y="${KY}" font-size="25" font-weight="700" fill="#0f2a3d">${title}</text>`;
   for (const { w, d, t } of items) { const tw = width(t, 25, 400); if (x + w + 10 + tw > W - 36) { x = 236; KY += 40; } o += d(x, KY) + `<text x="${x + w + 10}" y="${KY}" font-size="25" fill="#1f2d3d">${esc(t)}</text>`; x += w + 10 + tw + 30; } KY += 44; return o; };
 const line = k => (x, y) => front([[x, y - 9], [x + 82, y - 9]], k), letter = (l, c) => (x, y) => `<text x="${x}" y="${y}" font-size="28" font-weight="700" fill="${c}">${l}</text>`;
-const keySvg = keyRow(o.softTitle, SOFT_ORDER.slice().reverse().filter(k => softKeys.includes(k)).map(k => ({ w: 28, t: HZ[k].key, d: (x, y) => `<rect x="${x}" y="${y - 22}" width="28" height="26" rx="5" fill="${HZ[k].soft}" stroke="#5f6f80" stroke-opacity=".5"/>` })))
+const keySvg = keyRow(o.softTitle, SOFT_ORDER.slice().reverse().filter(k => softKeys.includes(k)).map(k => ({ w: 28, t: (o.keyNames || {})[k] || HZ[k].key, d: (x, y) => `<rect x="${x}" y="${y - 22}" width="28" height="26" rx="5" fill="${HZ[k].soft}" stroke="#5f6f80" stroke-opacity=".5"/>` })))
   + keyRow("Weather Map:", [["cold", "Cold Front"], ["warm", "Warm Front"], ["stalled", "Stalled Front"], ["occluded", "Occluded Front"]].filter(([k]) => seenFront.has(k)).map(([k, t]) => ({ w: 82, t, d: line(k) })).concat(centers.some(c => c.t === "H") ? [{ w: 20, t: "High", d: letter("H", BLUE) }] : [], centers.some(c => c.t === "L") ? [{ w: 17, t: "Low", d: letter("L", RED) }] : []));
 const KEND = KY - 20, RT = KEND + 16, RH = 138;
 

@@ -44,7 +44,7 @@ async function days37() {
     const m = /(\d{2})Z\s+(\d{2})\/(\d{2})\/(\d{2})/.exec(f.properties.valid_time || ""), d = m ? ymd(new Date(Date.UTC(2000 + +m[4], m[2] - 1, +m[3], +m[1]))) : add(TODAY, 2 + i); if (d >= from) areas.push({ k: "flood", score: r[0], name: "Flash Flooding", what: `${r[1]} Risk (Level ${r[2]} of 4)`, f, a: d, b: d }); } });
   rest.slice(3).forEach((fc, i) => { if (!fc) return missing.push(`SPC Day ${i + 4}`); for (const f of clean(fc)) { const n = +f.properties.dn; if (n < 15) continue; const m = /_(\d{4})(\d\d)(\d\d)_/.exec(f.properties.idp_source || ""), d = m ? add(`${m[1]}-${m[2]}-${m[3]}`, i + 3) : add(TODAY, 3 + i); if (d >= from) areas.push({ k: "severe", score: n >= 30 ? 94 : 88, name: "Severe Storms", what: `${n}% or Greater Chance Nearby`, f, a: d, b: d }); } });
   const { top, soft } = rank(areas);
-  drawMap({ file: "top3-7", kicker: `Days 3–7 Most Significant Weather  ·  ${span(from, to)}`, top, soft, softTitle: "Also Possible:", source: "WPC and SPC Outlooks  ·  Forecasts May Change", missing, now, quiet: ["No Major Weather Threats Expected", "No Hazards Highlighted for Days 3–7"] });
+  drawMap({ file: "top3-7", kicker: `Days 3–7 Most Significant Weather  ·  ${span(from, to)}`, top, soft, outlook: true, keyNames: { flood: "Heavy Rain", winter: "Snow and Ice" }, softTitle: "Also Possible:", source: "WPC and SPC Outlooks  ·  Forecasts May Change", missing, now, quiet: ["No Major Weather Threats Expected", "No Hazards Highlighted for Days 3–7"] });
   return true;
 }
 
@@ -73,7 +73,7 @@ async function days814() {
     let K = k, N = name, Y = what; if (!K) { if (/below|cold/i.test(p.label)) [K, N, Y] = ["cold", "Unusual Cold", "Well Below Normal Temperatures"]; else [K, N, Y] = ["heat", "Unusual Warmth", "Well Above Normal Temperatures"]; }
     const lv = { slight: 50, moderate: 80, high: 92 }[m[1].toLowerCase()]; areas.push({ k: K, score: lv + bonus, name: N, what: `${m[1]} Risk, ${Y}`, f, a: p.a, b: p.b }); } });
   const { top, soft } = rank(areas), from = areas.map(a => a.a).sort()[0] || add(TODAY, 7), a = Math.abs(Date.parse(from) - Date.parse(add(TODAY, 7))) > 2 * 864e5 ? add(TODAY, 7) : from;
-  drawMap({ file: "top8-14", kicker: `Days 8–14 Most Significant Weather  ·  ${span(a, add(a, 6))}`, top, soft, softTitle: "Slight Risk:", source: "NWS Climate Prediction Center Outlook  ·  Forecasts May Change", missing, now, quiet: ["No Major Weather Threats Expected", "No Hazards Highlighted for Days 8–14"] });
+  drawMap({ file: "top8-14", kicker: `Days 8–14 Most Significant Weather  ·  ${span(a, add(a, 6))}`, top, soft, outlook: true, keyNames: { flood: "Heavy Rain", winter: "Snow and Ice" }, softTitle: "Slight Risk:", source: "NWS Climate Prediction Center Outlook  ·  Forecasts May Change", missing, now, quiet: ["No Major Weather Threats Expected", "No Hazards Highlighted for Days 8–14"] });
   return true;
 }
 const ok = [await days37(), await days814()];
