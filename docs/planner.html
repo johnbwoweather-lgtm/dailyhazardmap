@@ -348,7 +348,7 @@ const src = (f, mirror) => SNAP ? "briefing/" + f.replace(/\.(png|gif)$/, ".jpg"
 const picture = (f, t, mirror) => `<button type="button" class="pic" data-t="${esc(t)}" data-s="${esc(src(f, mirror))}"><img src="${esc(src(f, mirror))}" alt="${esc(t)}"${mirror ? ' loading="lazy"' : ""}></button>`;
 $("nsub").textContent = SNAP ? "Review copy: maps saved Wednesday, December 23, 2026, 7:54 PM CT" : new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const bwo = id => { const [, , f, t] = BWO.find(x => x[0] === id); return `<div class="mc" id="n-${id}">${picture(f, t)}</div>`; };
-const GRID = ["Severe Storm Outlooks", "Excessive Rainfall & Flooding"];   // four maps shown two across, two rows
+const GRID = ["Long Range Outlook and Hazards", "Severe Storm Outlooks", "Excessive Rainfall & Flooding"];   // four maps shown two across, two rows
 const noaa = ([h, m, own = []]) => `<section class="sec"><h2>${esc(h)}</h2><div${GRID.includes(h) ? ' class="g2"' : ""}>${m.map(([f, t]) => `<div class="mc"><h3>${esc(t)}</h3>${picture(f, `${h} · ${t}`, true)}</div>`).join("")}</div>${own.map(bwo).join("")}</section>`;
 $("nmaps").innerHTML = ["hazards", "week"].map(id => `<section class="sec">${bwo(id)}</section>`).join("") + NOAA.map(noaa).join("");
 const zoom = on => { $("db").classList.toggle("full", on); $("dz").textContent = on ? "Fit to screen" : "Zoom in"; };
