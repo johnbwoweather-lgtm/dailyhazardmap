@@ -79,7 +79,7 @@ jobs:
             if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
           done
       - name: Save the NWS Key Messages in effect
-        # Hurricane Center, WPC, National Water Center and CPC. Nothing in effect = nothing shown.
+        # Hurricane Center, WPC and National Water Center. Nothing in effect = nothing shown.
         run: |
           pip install --quiet --break-system-packages pillow || pip install --quiet pillow
           python3 scripts/key_messages.py docs/key || echo "::warning::Key Messages could not be checked"

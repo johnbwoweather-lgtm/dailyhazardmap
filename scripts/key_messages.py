@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Save every NWS "Key Messages" graphic that is in effect right now:
-  National Hurricane Center, Weather Prediction Center, National Water Center, Climate Prediction Center.
-(The Storm Prediction Center has no Key Messages graphic.)
+  National Hurricane Center, Weather Prediction Center, National Water Center.
+(Climate Prediction Center messages are left out on purpose. The Storm Prediction Center has no Key Messages graphic.)
 
 Writes docs/key/key-1.jpg ... key-6.jpg and docs/key/key.json (titles and end times; the page reads it).
 The email always loads all six addresses, so a slot with nothing in effect gets an invisible 1-pixel-tall picture.
@@ -19,7 +19,7 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("docs/key")
 LIVE = "https://johnbwoweather-lgtm.github.io/dailyhazardmap/key/"
 UA = {"User-Agent": "BWO Daily Weather Briefing (john.bwoweather@gmail.com)"}
 NOW = datetime.now(timezone.utc)
-WPC, NHC, CPC = "https://www.wpc.ncep.noaa.gov/key_messages/", "https://www.nhc.noaa.gov/", "https://www.cpc.ncep.noaa.gov"
+WPC, NHC = "https://www.wpc.ncep.noaa.gov/key_messages/", "https://www.nhc.noaa.gov/"
 
 
 def get(url, missing_ok=False):
@@ -93,17 +93,6 @@ def nwc():
     return []
 
 
-def cpc():
-    """Linked from the CPC home page while in effect; ignored if it has not been updated for 10 days."""
-    home, out = get(CPC + "/")[0].decode("utf-8", "replace"), []
-    for n, text in re.findall(r'href="/cpc_key_messages/CPC-Key-Message-(\d)\.html"[^>]*>([^<]*)', home):
-        data, h = get(f"{CPC}/cpc_key_messages/CPC-Key-Message-{n}.png", missing_ok=True)
-        m = modified(h)
-        if data and m and NOW - m < timedelta(days=10):
-            out.append(item("cpc", "Key Messages: " + (text.split(" - ", 1)[-1].strip() or "Climate Prediction Center"), f"{CPC}/cpc_key_messages/CPC-Key-Message-{n}.html", data, m + timedelta(days=10)))
-    return out
-
-
 def picture(data):
     im = Image.open(io.BytesIO(data)).convert("RGB")
     # The National Water Center sometimes posts one picture with the same message stacked twice: keep one.
@@ -127,7 +116,7 @@ def main():
     except Exception:
         before = []
     found, failed = [], []
-    for name, f in (("nhc", nhc), ("wpc", wpc), ("nwc", nwc), ("cpc", cpc)):   # most urgent first
+    for name, f in (("nhc", nhc), ("wpc", wpc), ("nwc", nwc)):   # most urgent first
         try:
             for i in f():
                 i["jpg"] = picture(i.pop("data"))
