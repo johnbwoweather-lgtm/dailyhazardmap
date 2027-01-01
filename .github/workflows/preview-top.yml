@@ -1,0 +1,25 @@
+name: Preview top-threat maps (test branch only)
+on:
+  push:
+    branches: [preview-top-threats]
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core
+      - run: node top.mjs
+      - run: node ahead.mjs
+      - name: Save the pictures on a separate branch
+        run: |
+          mkdir /tmp/out && cp docs/top*.png docs/top*.json /tmp/out/
+          git checkout --orphan preview-top-output && git rm -rfq . && cp /tmp/out/* . 
+          git add -f top*.png top*.json
+          git -c user.name="github-actions[bot]" -c user.email="41898237+github-actions[bot]@users.noreply.github.com" commit -qm "Preview pictures"
+          git push -f origin preview-top-output
