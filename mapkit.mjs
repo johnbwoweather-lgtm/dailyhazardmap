@@ -54,6 +54,9 @@ export function headline(top, quiet, outlook) {
 }
 
 // ---------------------------------------------------------------- drawing
+// The outlook maps use calmer colors than today's map: paler areas, slightly muted labels.
+const mix = (c, to, p) => "#" + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - p) + parseInt(to.slice(i, i + 2), 16) * p).toString(16).padStart(2, "0")).join("");
+const LOUD = { fill: c => c, tag: c => c, soft: c => c }, CALM = { fill: c => mix(mix(c, "#8a94a0", 0.18), "#ffffff", 0.34), tag: c => mix(c, "#66727f", 0.3), soft: c => mix(c, "#ffffff", 0.4) };
 const W = 1200, MT = 196, MH = 660, BLUE = "#1438d6", RED = "#e01b24", PURPLE = "#8200ff";
 const gp = geoPath(geoAlbers().rotate([96, 0]).center([0, 38.5]).parallels([29.5, 45.5]).fitExtent([[36, MT + 24], [W - 36, MT + MH - 24]], nation)), P = gp.projection();
 const width = (t, size, weight = 700) => { const b = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="200"><text x="10" y="100" font-family="${FONT}" font-size="${size}" font-weight="${weight}">${esc(t)}</text></svg>`, { font: FONTS }).getBBox(); return b ? b.width : t.length * size * 0.6; };
@@ -79,9 +82,9 @@ const cross = (a, b) => { const s = (p, q, r, t, u, v) => (r - p) * (v - q) - (t
 // o: { file, kicker, top, soft: { hazard: [areas] }, fronts, hl, softTitle, source, missing, now, quiet }
 // top: [{ k: hazard, title, where, st: [states], when, what, feats }] most serious first
 export function drawMap(o) {
-  const { top, missing, now } = o, [head, sub] = headline(top, o.quiet, o.outlook), softKeys = SOFT_ORDER.filter(k => (o.soft[k] || []).length);
+  const tone = o.outlook ? CALM : LOUD, { top, missing, now } = o, [head, sub] = headline(top, o.quiet, o.outlook), softKeys = SOFT_ORDER.filter(k => (o.soft[k] || []).length);
   // soft areas first, then the top threats (least serious first, so number 1 is never covered)
-  const softSvg = softKeys.map(k => area(o.soft[k], HZ[k].soft)).join(""), boldSvg = top.slice().reverse().map(t => area(t.feats, HZ[t.k].bold)).join("");
+  const softSvg = softKeys.map(k => area(o.soft[k], tone.soft(HZ[k].soft))).join(""), boldSvg = top.slice().reverse().map(t => area(t.feats, tone.fill(HZ[t.k].bold))).join("");
 const KIND = { "Cold Front Valid": "cold", "Warm Front Valid": "warm", "Stationary Front Valid": "stalled", "Occluded Front Valid": "occluded" }, seenFront = new Set();
 const inMap = ([x, y]) => x > 20 && x < W - 20 && y > MT && y < MT + MH;
 const frontLines = ((o.fronts && o.fronts.features) || []).flatMap(f => { const k = KIND[f.properties.feat], G = f.geometry; if (!k || !G) return []; return (G.type === "LineString" ? [G.coordinates] : G.coordinates).map(c => ({ k, p: curve(c) })); })
@@ -104,7 +107,7 @@ const on = (m, x, y) => { x = Math.round(x); y = Math.round(y - MT); return x >=
     return parts.filter((p, i) => i < 6 && p.a > big * 0.15).map(({ a, m }) => { let b = null; if (shows(c0, ...m)) b = m; else out: for (let r = 2; r < 160; r += 2) for (let i = 0; i < 24; i++) { const c = [m[0] + r * Math.cos(i * Math.PI / 12), m[1] + r * Math.sin(i * Math.PI / 12)]; if (shows(c0, ...c)) { b = c; break out; } } if (!b) b = m; return { p: b, w: a / big }; }); };
   const info = top.map(t => { const w = Math.ceil(width(t.title, 28)) + 92, h = 56, spots = [];
     for (let y = MT + 8; y <= MT + MH - h - 8; y += 12) for (let x = 28; x <= W - 28 - w; x += 16) { let n = 0, col = 0, ln = 0; for (let b = y; b <= y + h; b += 7) for (let a = x; a <= x + w; a += 9) { n++; col += on(mask, a, b); ln += on(landMask, a, b); } spots.push({ x, y, base: col / n * 900 + ln / n * 90 }); }
-    const as = anchors(t.feats, HZ[t.k].bold);
+    const as = anchors(t.feats, tone.fill(HZ[t.k].bold));
     for (const s of spots) s.to = as.map(a => { const ex = Math.min(Math.max(a.p[0], s.x + 28), s.x + w - 28), ey = a.p[1] < s.y ? s.y : a.p[1] > s.y + h ? s.y + h : s.y + h / 2, d = Math.hypot(ex - a.p[0], ey - a.p[1]); if (d < 26) return null;
       const L = [a.p[0], a.p[1], ex, ey]; let over = 0; const k = Math.ceil(d / 6); for (let j = 3; j < k; j++) over += on(mask, a.p[0] + (ex - a.p[0]) * j / k, a.p[1] + (ey - a.p[1]) * j / k);
       return { L, s: s.base + d * 0.45 + (d / 30) ** 2 + over * 1.2 + (1 - a.w) * 30 + centers.filter(c => hit(L, [c.p[0] - 16, c.p[1] - 20, 32, 40])).length * 120 }; }).filter(Boolean);
@@ -117,14 +120,14 @@ const on = (m, x, y) => { x = Math.round(x); y = Math.round(y - MT); return x >=
         for (const { L, s: s0 } of to) { if (best && s0 >= best.s) continue; const s = s0 + put.filter(q => hit(L, [q.x, q.y, q.w, q.h])).length * 600 + put.filter(q => hit(q.L, [x - 4, y - 4, w + 8, h + 8]) || cross(q.L, L)).length * 500; if (!best || s < best.s) best = { s, x, y, w, h, L, i }; } }
       if (best) { put.push(best); sum += best.s; } else sum += 5000; }
     if (sum < bestSum) { bestSum = sum; tags = put; } }
-const tagSvg = tags.map(({ x, y, w, h, L, i }) => { const t = top[i], c = HZ[t.k].bold; return `<line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke="#fff" stroke-width="6" stroke-opacity=".8"/><line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke="#14263a" stroke-width="3"/><circle cx="${L[0]}" cy="${L[1]}" r="7" fill="#14263a" stroke="#fff" stroke-width="2.5"/>
+const tagSvg = tags.map(({ x, y, w, h, L, i }) => { const t = top[i], c = tone.tag(HZ[t.k].bold); return `<line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke="#fff" stroke-width="6" stroke-opacity=".8"/><line x1="${L[0]}" y1="${L[1]}" x2="${L[2]}" y2="${L[3]}" stroke="#14263a" stroke-width="3"/><circle cx="${L[0]}" cy="${L[1]}" r="7" fill="#14263a" stroke="#fff" stroke-width="2.5"/>
 <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="28" fill="${c}" stroke="#fff" stroke-width="4"/><circle cx="${x + 29}" cy="${y + 28}" r="20" fill="#fff"/><text x="${x + 29}" y="${y + 38}" font-size="28" font-weight="700" text-anchor="middle" fill="${c}">${i + 1}</text><text x="${x + 60}" y="${y + 38}" font-size="28" font-weight="700" fill="#fff">${esc(t.title)}</text>`; }).join("");
 
 // key rows, wrapped to fit
 let KY = MT + MH + 37; const keyRow = (title, items) => { if (!items.length) return ""; let x = 236, o = `<text x="44" y="${KY}" font-size="25" font-weight="700" fill="#0f2a3d">${title}</text>`;
   for (const { w, d, t } of items) { const tw = width(t, 25, 400); if (x + w + 10 + tw > W - 36) { x = 236; KY += 40; } o += d(x, KY) + `<text x="${x + w + 10}" y="${KY}" font-size="25" fill="#1f2d3d">${esc(t)}</text>`; x += w + 10 + tw + 30; } KY += 44; return o; };
 const line = k => (x, y) => front([[x, y - 9], [x + 82, y - 9]], k), letter = (l, c) => (x, y) => `<text x="${x}" y="${y}" font-size="28" font-weight="700" fill="${c}">${l}</text>`;
-const keySvg = keyRow(o.softTitle, SOFT_ORDER.slice().reverse().filter(k => softKeys.includes(k)).map(k => ({ w: 28, t: (o.keyNames || {})[k] || HZ[k].key, d: (x, y) => `<rect x="${x}" y="${y - 22}" width="28" height="26" rx="5" fill="${HZ[k].soft}" stroke="#5f6f80" stroke-opacity=".5"/>` })))
+const keySvg = keyRow(o.softTitle, SOFT_ORDER.slice().reverse().filter(k => softKeys.includes(k)).map(k => ({ w: 28, t: (o.keyNames || {})[k] || HZ[k].key, d: (x, y) => `<rect x="${x}" y="${y - 22}" width="28" height="26" rx="5" fill="${tone.soft(HZ[k].soft)}" stroke="#5f6f80" stroke-opacity=".5"/>` })))
   + keyRow("Weather Map:", [["cold", "Cold Front"], ["warm", "Warm Front"], ["stalled", "Stalled Front"], ["occluded", "Occluded Front"]].filter(([k]) => seenFront.has(k)).map(([k, t]) => ({ w: 82, t, d: line(k) })).concat(centers.some(c => c.t === "H") ? [{ w: 20, t: "High", d: letter("H", BLUE) }] : [], centers.some(c => c.t === "L") ? [{ w: 17, t: "Low", d: letter("L", RED) }] : []));
 const KEND = KY - 20, RT = KEND + 16, RH = 138;
 
@@ -132,7 +135,7 @@ const KEND = KY - 20, RT = KEND + 16, RH = 138;
 const ICON = { flood: `<path d="M18 30a10 10 0 0 1 2-20 14 14 0 0 1 26 3 9 9 0 0 1 0 17z"/><path d="M22 37l-3 7M33 37l-3 7M44 37l-3 7M6 52q6.500-6 13 0t13 0 13 0 13 0"/>`, winter: [0, 60, 120].map(a => `<g transform="rotate(${a} 32 32)"><path d="M32 6V58M25 12l7 7 7-7M25 52l7-7 7 7"/></g>`).join(""),
   wind: `<path d="M6 24H40a8 8 0 1 0-8-8M6 34H52a8 8 0 1 1-8 8M6 44H28a7 7 0 1 1-7 7"/>`, severe: `<path d="M18 32a10 10 0 0 1 2-20 14 14 0 0 1 26 3 9 9 0 0 1 0 17"/><path d="M34 26L25 42H36L28 58"/>`, tropical: `<circle cx="32" cy="32" r="8"/><path d="M32 14a18 18 0 0 0-18 18q0 14 12 24M32 50a18 18 0 0 0 18-18q0-14-12-24"/>`,
   heat: `<circle cx="32" cy="32" r="12"/><path d="M32 6V13M32 51V58M6 32H13M51 32H58M14 14l5 5M45 45l5 5M50 14l-5 5M19 45l-5 5"/>`, cold: `<path d="M26 38V12a6 6 0 0 1 12 0V38a12 12 0 1 1-12 0z"/><path d="M32 30V48"/>`, fire: `<path d="M32 6q4 12 12 20a18 18 0 1 1-26 4q4 4 7 4 0-16 7-28z"/>` };
-const cards = top.map((t, i) => { const y = RT + i * (RH + 12), c = HZ[t.k].bold, ww = width(t.when, 28), where = t.st.length === 1 ? t.where : t.st.length === 2 ? t.where : t.st.join(", ");
+const cards = top.map((t, i) => { const y = RT + i * (RH + 12), c = tone.tag(HZ[t.k].bold), ww = width(t.when, 28), where = t.st.length === 1 ? t.where : t.st.length === 2 ? t.where : t.st.join(", ");
   return `<rect x="20" y="${y}" width="${W - 40}" height="${RH}" rx="12" fill="#fff" stroke="#d6dee8" stroke-width="1.5"/><path d="M32 ${y}H140V${y + RH}H32a12 12 0 0 1-12-12V${y + 12}a12 12 0 0 1 12-12z" fill="${c}"/><g transform="translate(40 ${y + 29}) scale(1.25)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${ICON[t.k] || ""}</g>
 <text x="164" y="${y + 46}" font-size="${fit(`${i + 1}. ${t.title}`, 33, W - 230 - ww)}" font-weight="700" fill="#0f2a3d">${i + 1}. ${esc(t.title)}</text><text x="${W - 44}" y="${y + 45}" font-size="28" font-weight="700" text-anchor="end" fill="${c}">${esc(t.when)}</text>
 <text x="164" y="${y + 84}" font-size="${fit(where, 28, W - 210, 400)}" fill="#1f2d3d">${esc(where)}</text><text x="164" y="${y + 120}" font-size="${fit(t.what, 28, W - 210)}" font-weight="700" fill="#1f2d3d">${esc(t.what)}</text>`; }).join("");
