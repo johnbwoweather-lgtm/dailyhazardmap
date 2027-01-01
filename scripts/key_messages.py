@@ -4,7 +4,7 @@ Save every NWS "Key Messages" graphic that is in effect right now:
   National Hurricane Center, Weather Prediction Center, National Water Center, Climate Prediction Center.
 (The Storm Prediction Center has no Key Messages graphic.)
 
-Writes docs/key/key-1.png ... key-6.png and docs/key/key.json (titles and end times; the page reads it).
+Writes docs/key/key-1.jpg ... key-6.jpg and docs/key/key.json (titles and end times; the page reads it).
 The email always loads all six addresses, so a slot with nothing in effect gets an invisible 1-pixel-tall picture.
 If one center can't be reached, its last graphic is kept until that graphic's own end time.
 """
@@ -116,7 +116,7 @@ def picture(data):
     page = Image.new("RGB", (WIDTH, im.height + GAP), "white")
     page.paste(im, (0, 0))
     b = io.BytesIO()
-    page.quantize(256, dither=Image.Dither.FLOYDSTEINBERG).save(b, "PNG", optimize=True)
+    page.save(b, "JPEG", quality=90, subsampling=0, optimize=True)   # full color, so the map colors still match their keys
     return b.getvalue()
 
 
@@ -130,7 +130,7 @@ def main():
     for name, f in (("nhc", nhc), ("wpc", wpc), ("nwc", nwc), ("cpc", cpc)):   # most urgent first
         try:
             for i in f():
-                i["png"] = picture(i.pop("data"))
+                i["jpg"] = picture(i.pop("data"))
                 found.append(i)
         except Exception as e:
             failed.append(name)
@@ -138,15 +138,15 @@ def main():
             for i in before:
                 if i.get("center") == name and stamp(i["ends"]) > NOW:
                     try:
-                        found.append({**i, "png": get(LIVE + i["file"])[0]})
+                        found.append({**i, "jpg": get(LIVE + i["file"])[0]})
                     except Exception:
                         pass
     found = found[:SLOTS]
     b = io.BytesIO()
-    Image.new("RGBA", (WIDTH, 1), (255, 255, 255, 0)).save(b, "PNG")
+    Image.new("RGB", (WIDTH, 1), "white").save(b, "JPEG", quality=90)
     for n in range(1, SLOTS + 1):
-        (OUT / f"key-{n}.png").write_bytes(found[n - 1]["png"] if n <= len(found) else b.getvalue())
-    items = [{"file": f"key-{n}.png", **{k: i[k] for k in ("center", "title", "link", "ends")}} for n, i in enumerate(found, 1)]
+        (OUT / f"key-{n}.jpg").write_bytes(found[n - 1]["jpg"] if n <= len(found) else b.getvalue())
+    items = [{"file": f"key-{n}.jpg", **{k: i[k] for k in ("center", "title", "link", "ends")}} for n, i in enumerate(found, 1)]
     (OUT / "key.json").write_text(json.dumps({"generated": NOW.isoformat(), "items": items, "failed": failed}, indent=2))
     print(f"Key Messages in effect: {len(items)}")
     for i in items:
