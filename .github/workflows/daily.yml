@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       mirror: ${{ steps.mirror.outcome }}
-      alerts: ${{ steps.hazards.outputs.alerts || steps.week.outputs.alerts }}
+      alerts: ${{ steps.hazards.outputs.alerts }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,33 +66,30 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install map fonts
-        run: sudo apt-get install -y --no-install-recommends fonts-dejavu-core || echo "::warning::could not install fonts"
+        run: sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends fonts-inter fonts-dejavu-core || echo "::warning::could not install fonts"
       - name: Keep the current images as a fallback
         # If NOAA is down, the last good image stays online instead of disappearing.
         run: |
           mkdir -p docs
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           SITE="https://${OWNER}.github.io/${{ github.event.repository.name }}"
-          for f in impacts.png impacts.svg impacts.json week.png week.svg week.json days3-7.png days3-7.json days8-14.png days8-14.json; do
+          for f in impacts.png impacts.json week.png week.json days3-7.png days3-7.json days8-14.png days8-14.json; do
             if curl -fsSL "$SITE/$f" -o "/tmp/$f"; then mv "/tmp/$f" "docs/$f"; else echo "no previous $f yet"; fi
           done
-      - name: Draw the week-ahead map
-        id: week
-        run: node week.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Week-ahead map could not be built; keeping the previous one"; }
-      - name: Draw the Days 3-7 and Days 8-14 outlooks
-        run: node outlook.mjs || echo "::warning::Extended outlooks could not be built; keeping the previous ones"
+      - name: Draw the Days 3-7 and Days 8-14 maps
+        # Saved as week.png and days8-14.png, same addresses as the earlier maps (week.mjs and outlook.mjs no longer run).
+        run: node ahead.mjs || echo "::warning::A Days 3-7 or Days 8-14 map could not be built; keeping the previous one"
       - name: Copy the NOAA maps used in the email
         # Saves every NOAA/NWS map into docs/mirror so the email loads them from this site.
         # If a map can't be downloaded, the copy already online is kept.
         id: mirror
         continue-on-error: true
         run: python3 scripts/mirror_images.py docs/mirror
-      - name: Label the NWS hazards map (Today's Weather Hazards)
-        # Replaces the old 4-panel map (render.mjs no longer runs): saved as impacts.png, same address as before.
-        # Runs after the NOAA maps are copied, so it labels the same NWS map that was just saved.
+      - name: Draw Today's Most Significant Weather
+        # Saved as impacts.png, same address as the earlier maps (hazards.mjs and render.mjs no longer run).
         # Exit code 3 = the NWS alerts could not be confirmed (see getAlertsChecked in lib.mjs)
         id: hazards
-        run: node hazards.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Today's Weather Hazards could not be built; keeping the previous one"; }
+        run: node top.mjs || { [ $? -eq 3 ] && echo "alerts=unconfirmed" >> "$GITHUB_OUTPUT"; echo "::warning::Today's map could not be built; keeping the previous one"; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs

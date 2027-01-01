@@ -5,7 +5,7 @@ Draws two summary images from live NOAA data and publishes them at fixed web add
 | Image | Address |
 |---|---|
 | Today's impacts | `https://YOUR-GITHUB-NAME.github.io/bwo-impacts/impacts.png` |
-| Week ahead (today + 6 days) | `https://YOUR-GITHUB-NAME.github.io/bwo-impacts/week.png` |
+| Days 3–7 | `https://YOUR-GITHUB-NAME.github.io/bwo-impacts/week.png` |
 
 The week-ahead image has a map of every hazard area for the week, a day-by-day grid (one row per hazard, colored by risk level), and a short summary card for each hazard with its peak day and states.
 
@@ -80,8 +80,8 @@ In the email code, replace `YOUR-GITHUB-NAME` in both image addresses (today and
 ## Testing locally (optional, for developers)
 ```
 npm install
-node render.mjs                          # today, live data -> docs/impacts.png
-node week.mjs                            # week ahead, live data -> docs/week.png
+node top.mjs                             # today, live data -> docs/impacts.png
+node ahead.mjs                           # Days 3-7 and 8-14, live data -> docs/week.png, docs/days8-14.png
 node render.mjs --fixtures fixtures      # saved sample data from Nov 29, 2026
 node week.mjs --fixtures fixtures/week
 ```

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blue Water Outlook weather</title>
-<meta name="claude:search" content="My Local Weather: a weather page with two tabs. National Briefing is the Blue Water Outlook daily weather briefing: Today's Weather Hazards (the NWS watches, warnings and advisories map with labels), then impact maps for the week ahead (today through day 7) and days 8 to 14. My Local Weather shows hazards for one U.S. place: alerts, a 7-day icon forecast with temperature, rain and wind charts, a seven-day hazard grid and a detailed forecast.">
+<meta name="claude:search" content="My Local Weather: a weather page with two tabs. National Briefing is the Blue Water Outlook daily weather briefing: one map each of the most significant weather for today, days 3 to 7 and days 8 to 14, then NOAA maps. My Local Weather shows hazards for one U.S. place: alerts, a 7-day icon forecast with temperature, rain and wind charts, a seven-day hazard grid and a detailed forecast.">
 <link rel="preconnect" href="https://api.weather.gov" crossorigin>
 <link rel="preconnect" href="https://mapservices.weather.noaa.gov" crossorigin>
 <style>
@@ -332,8 +332,8 @@ $("f").addEventListener("submit", e => { e.preventDefault(); const q = $("q").va
 $("save").addEventListener("click", async () => { const o = $("out"); o.style.width = "1096px"; o.style.padding = "24px"; redraw(true); try { const a = document.createElement("a"); a.href = await htmlToImage.toPng($("out"), { pixelRatio: 2, backgroundColor: "#fff" }); a.download = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}.png`; a.click(); } catch (e) { say("The image couldn't be made. Take a screenshot instead.", true); } o.style.width = o.style.padding = ""; redraw(); });
 $("pdf").addEventListener("click", () => { const t = document.title; document.title = `BWO local hazards ${$("place").textContent.replace(/[^\w ]/g, "")}`; print(); document.title = t; });
 // ---------- National Briefing: the daily briefing maps. The live page reads the current files next to it; the review copy reads saved pictures.
-const BWO = [["hazards", "Today's Hazards", "impacts.png", "Today's Weather Hazards"], ["week", "Week Ahead", "week.png", "Week Ahead Weather Hazards"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 Hazards Outlook"]];
-// Same order as the daily email: sections of NOAA maps, with Days 8–14 at the end of Long Range (Days 3–7 is part of Week ahead).
+const BWO = [["hazards", "Today's Hazards", "impacts.png", "Today's Most Significant Weather"], ["week", "Days 3–7", "week.png", "Days 3–7 Most Significant Weather"], ["d814", "Days 8–14", "days8-14.png", "Days 8–14 Most Significant Weather"]];
+// Same order as the daily email: sections of NOAA maps, with Days 8–14 at the end of Long Range (Days 3–7 is at the top).
 // Each section: title, maps [file, title], BWO maps at the end
 const NOAA = [
   ["Forecast Maps & Precipitation", [["noaad2.png", "Tomorrow's Weather"], ["noaad3.png", "Day 3 Weather"], ["p168i.gif", "Next 7 Day Precipitation"]]],

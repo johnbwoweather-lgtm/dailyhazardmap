@@ -137,7 +137,7 @@ function featureWeights(f) {
   const out = new Map();
   for (const p of polysOf(f.geometry)) {
     const [x0, y0, x1, y1] = bboxOf(p);
-    const step = Math.max(0.03, Math.sqrt(((x1 - x0) * (y1 - y0)) / 30)); // at most ~30 sample points per polygon
+    const step = Math.max(0.03, Math.sqrt(((x1 - x0) * (y1 - y0)) / 900)); // fine enough that a narrow band is not missed in any state
     let hits = 0;
     for (let x = x0 + step / 2; x < x1; x += step) for (let y = y0 + step / 2; y < y1; y += step) {
       if (!pip(p, x, y)) continue; hits++;
@@ -266,14 +266,13 @@ export function fontOptions() {
   if (!files.length) console.warn("fonts/ folder not found - using system fonts");
   return { loadSystemFonts: true, fontFiles: files, defaultFontFamily: "DejaVu Sans" };
 }
-const INDEX_HTML = `<!DOCTYPE html>
+export const INDEX_HTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BWO Weather Impacts</title>
 <style>body{margin:0;padding:16px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933}main{max-width:800px;margin:0 auto}
 img{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:8px}h2{font-size:18px;color:#0f2a3d;margin:18px 0 8px}p{font-size:13px;color:#5f6b78}</style></head>
-<body><main><h2>Today's weather hazards</h2><img class="map" data-src="impacts.png" alt="NWS map of active watches, warnings and advisories, labeled, with what each means">
-<h2>Week ahead</h2><img class="map" data-src="week.png" alt="Map and day-by-day summary of weather hazards for the next seven days">
-<h2>Days 3–7</h2><img class="map" data-src="days3-7.png" alt="Days 3 to 7 hazards outlook map and summary">
+<body><main><h2>Today's weather hazards</h2><img class="map" data-src="impacts.png" alt="Map of the most significant weather today">
+<h2>Days 3–7</h2><img class="map" data-src="week.png" alt="Map of the most significant weather for days 3 to 7">
 <h2>Days 8–14</h2><img class="map" data-src="days8-14.png" alt="Days 8 to 14 hazards outlook map and summary">
 <p>Updated automatically each morning from NOAA Storm Prediction Center, Weather Prediction Center and National Weather Service data.</p></main>
 <script>document.querySelectorAll("img.map").forEach(function(i){i.src=i.dataset.src+"?t="+Date.now();});</script></body></html>
